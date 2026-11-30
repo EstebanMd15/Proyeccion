@@ -4,24 +4,23 @@ from datetime import date
 
 from fastapi.responses import JSONResponse
 from Scripts.main import cargar_datos, exportar_excel
-from Scripts.comun.lectura import leer_con_encabezado, leer_csv_pipe
 from Scripts.processor import ProyeccionProcessor
-from Scripts.comun.maestro import medicamentos_comerciales, codigos_fomag_desde_archivo
 from Scripts.comun.plantillas import templates
 from Scripts.comun.respuestas import respuesta_excel, respuesta_excel_df
 from Scripts import menu
 from Scripts.mejor_opcion import rutas as rutas_mejor_opcion
+from Scripts.abastecimiento import rutas as rutas_abastecimiento
 
 from fastapi.staticfiles import StaticFiles
 import uuid
-import pandas as pd
-from Scripts import db, abastecimiento, calidad_temp
+from Scripts import db, calidad_temp
 
 
 app = FastAPI()
 app.include_router(calidad_temp.router)
 app.include_router(rutas_mejor_opcion.router)
 app.include_router(menu.router)
+app.include_router(rutas_abastecimiento.router)
 resultados = {}
 MAX_RESULTADOS = 20   # dashboards guardados en memoria; al pasarse se descartan los mas viejos
 app.mount("/static", StaticFiles(directory="static"), name="static")
@@ -168,72 +167,8 @@ def descargar(download_id: str):
 
     )
 
-@app.post("/abastecimiento/reparto")
-def abastecimiento_reparto(
-        consumo: UploadFile | None = File(None),
-        cedi: UploadFile | None = File(None),
-        proyeccion: UploadFile | None = File(None),
-        transito: UploadFile | None = File(None),
-        maestro: UploadFile | None = File(None),
-        cto_fomag: UploadFile | None = File(None),
-        recibidos: UploadFile | None = File(None),
-        pendientes: UploadFile | None = File(None),
-        valorizado_puntos: UploadFile | None = File(None),):
 
-    faltantes = [n for n, f in {"consumo": consumo, "cedi": cedi, "proyeccion": proyeccion,
-                                "transito": transito, "maestro": maestro, 'cto_fomag': cto_fomag}.items()
-                 if f is None or not f.filename]
-    if faltantes:
-        return JSONResponse({"error": "Faltan archivos: " + ", ".join(faltantes)}, status_code=400)
-    try:
-        df_consumo = pd.read_excel(consumo.file)
-        df_cedi = leer_con_encabezado(cedi.file, 'Codigo Articulo')
-        df_todo = pd.read_excel(proyeccion.file, sheet_name='Todo REST CEDI', skiprows=1)
-        df_transito = leer_con_encabezado(transito.file, 'Codigo')
-        df_maestro = leer_con_encabezado(maestro.file, 'Codigo')
-        df_fomag = leer_csv_pipe(cto_fomag.file, 'Código Articulo', cols=['Nro. Contrato',
-                                                                          'Código Articulo', 'Estado Referencia', 'Codigo Padre', 'Código Cum.1'])
-        comerciales = medicamentos_comerciales(df_maestro)
-        mol_map = abastecimiento.molecula_por_codigo(df_todo)
-        stock_cedi = abastecimiento.stock_cedi_desde_archivo(df_cedi)
-        pedidos = abastecimiento.pedidos_canal_desde_proyeccion(df_todo)
-        codigos_fomag = codigos_fomag_desde_archivo(df_fomag, df_maestro, comerciales)
-        trans = abastecimiento.transito_desde_archivo(df_transito)
-        rec = None
-        if recibidos is not None and recibidos.filename:
-            rec = abastecimiento.transito_desde_archivo(leer_con_encabezado(recibidos.file, 'Codigo'), recibidos=True)
-        pend = None
-        if pendientes is not None and pendientes.filename:
-            pend = abastecimiento.pendientes_desde_archivo(leer_csv_pipe(pendientes.file, 'Cod. Artículo', cols=[
-                'Cod. Artículo', 'Bodega', 'Npmbre EPS', 'Cant. Pendiente'
-            ]))
-        stk = None
-        if valorizado_puntos is not None and valorizado_puntos.filename:
-            stk = abastecimiento.stock_puntos_desde_archivo(leer_con_encabezado(valorizado_puntos.file, 'Codigo Articulo'))
-        info = abastecimiento.info_producto_desde_maestro(df_maestro)
-        unidades = abastecimiento.obtener_unidades_redondeo(df_maestro)
 
-        buffer = io.BytesIO()
-        abastecimiento.generar_abastecimiento(df_consumo, stock_cedi, pedidos,
-                                              codigos_fomag, trans, info, buffer, mol_map, df_cedi, comerciales,
-                                              rec, unidades=unidades, pendientes=pend, stock_puntos=stk)
-        buffer.seek(0)
-    except Exception as e:
-        return JSONResponse({"error": "No se pudo generar el reparto. Revisa que los archivos sean el Consumo, "
-                                      "Valorizado CEDI, Proyección, Tránsito, Maestro, Pendientes y Contrato FOMAG. (" + str(e) + ")"},
-                            status_code=400)
-    return respuesta_excel(
-        buffer,
-        f"Abastecimiento-{date.today():%Y-%m-%d}.xlsx",
-    )
-
-@app.get("/abastecimiento/consumo")
-def abastecimiento_consumo(desde: str, hasta: str):
-    df = db.consultar_abastecimiento(desde, hasta)
-    return respuesta_excel_df(df, "Consumo_Abastecimiento.xlsx")
-@app.get("/abastecimiento")
-def abastecimiento_pagina(request: Request):
-    return templates.TemplateResponse(request, "abastecimiento_consumo.html", {"seccion": "inventarios"})
 @app.get("/rotacion/dispensacion")
 def rotacion_dispensacion(desde: str, hasta: str):
     df = db.consultar_dispensacion(desde, hasta)
@@ -242,9 +177,6 @@ def rotacion_dispensacion(desde: str, hasta: str):
 def rotacion_remisiones(desde: str, hasta: str):
     df = db.consultar_remisiones(desde, hasta)
     return respuesta_excel_df(df, "Rotacion_remisiones.xlsx")
-@app.get("/reparto")
-def reparto_pagina(request: Request):
-    return templates.TemplateResponse(request, "reparto.html", {"seccion": "inventarios"})
 
 @app.get("/proyeccion")
 def proyeccion(request: Request):
