@@ -372,10 +372,24 @@ def molecula_por_codigo(df_todo, col_codigo='Codigo', col_mol='Codigo_Molecula')
     c = df_todo[col_codigo].astype(str).str.strip().str.replace(r'\.0$', '', regex=True)
     return pd.Series(df_todo[col_mol].astype(str).str.strip().values, index=c)
 
-def cubrir_faltante_molecula(pesos, disp, mol_map, codigos_fomag, comerciales,
+def dias_guarda_desde_proyeccion(df):
+    """Lead time + días de seguridad de Dispensación con los que se calculó la proyección.
+    Recibe la hoja Parametros del Excel de proyección leída con header=None."""
+    param = dict(zip(df.iloc[:, 0].astype(str).str.strip(), df.iloc[:, 1]))
+    dias = 0
+    for nombre in ['DISPENSACIÓN - Lead Time (días)', 'DISPENSACIÓN - Días de Seguridad']:
+        valor = pd.to_numeric(param.get(nombre), errors='coerce')
+        if pd.isna(valor):
+            raise ValueError(f"La hoja Parametros de la Proyección no trae '{nombre}'")
+        dias += int(valor)
+    return dias
+
+def cubrir_faltante_molecula(pesos, disp, mol_map, codigos_fomag, comerciales, dias_guarda=0,
                              col_codigo='CODIGO', col_bodega='CODIGO BODEGA'):
-    """Los códigos con stock y sin consumo propio cubren la demanda que le falta a su molécula.
-    El faltante de FOMAG solo lo cubren códigos habilitados; los demás cubren el de Nueva EPS.
+    """Los códigos con stock libre cubren la demanda que le falta a su molécula. Un código con consumo propio
+    primero guarda en CEDI su consumo de los días de lead time + seguridad de la proyección (dias_guarda) y solo
+    cubre con lo que le sobra de ahí. Van primero los que no tienen consumo propio y luego los que más meses de
+    stock libre tienen. El faltante de FOMAG solo lo cubren códigos habilitados; los demás cubren el de Nueva EPS.
     Un medicamento COMERCIAL no habilitado no suple. Devuelve (pesos, disp)."""
     disp = disp.copy()
     disp['Cubre_Molecula'] = 0
@@ -402,10 +416,15 @@ def cubrir_faltante_molecula(pesos, disp, mol_map, codigos_fomag, comerciales,
         otros = int(round(total * g['Falta_Otros'].sum() / (g['Falta_Fomag'].sum() + g['Falta_Otros'].sum())))
         falta_otros[m], falta_fomag[m] = otros, total - otros
 
-    # Candidatos: sin demanda propia y con stock libre; primero el de mayor stock
+    # Cada código guarda en CEDI su consumo de los días de lead time + seguridad de la proyección;
+    # solo lo que le sobra de ahí puede cubrir a su molécula
     no_suplen = set(comerciales) - set(codigos_fomag)
-    cand = disp[(disp['Demanda_Mensual'] == 0) & (disp['Colchon'] > 0) & con_mol
-                & ~disp[col_codigo].isin(no_suplen)].sort_values('Colchon', ascending=False)
+    guarda = np.ceil(disp['Demanda_Mensual'] * dias_guarda / 30)
+    disp['Colchon_Libre'] = (disp['Colchon'] - guarda).clip(lower=0).astype('int64')
+    cand = disp[(disp['Colchon_Libre'] > 0) & con_mol & ~disp[col_codigo].isin(no_suplen)].copy()
+    # Primero los que no tienen consumo propio (prioridad infinita); luego los que más meses de stock libre tienen
+    cand['Prioridad'] = (cand['Colchon_Libre'] / cand['Demanda_Mensual'].where(cand['Demanda_Mensual'] > 0)).fillna(np.inf)
+    cand = cand.sort_values(['Prioridad', 'Colchon_Libre'], ascending=False)
     filas = []
     for idx, c in cand.iterrows():
         m = mol_map.get(c[col_codigo])
@@ -413,8 +432,8 @@ def cubrir_faltante_molecula(pesos, disp, mol_map, codigos_fomag, comerciales,
             continue
         g = patron_por_molecula[m]
         habilitado = c[col_codigo] in codigos_fomag
-        toma_fomag = int(min(c['Colchon'], falta_fomag[m])) if habilitado else 0
-        toma_otros = int(min(c['Colchon'] - toma_fomag, falta_otros[m]))
+        toma_fomag = int(min(c['Colchon_Libre'], falta_fomag[m])) if habilitado else 0
+        toma_otros = int(min(c['Colchon_Libre'] - toma_fomag, falta_otros[m]))
         if toma_fomag + toma_otros <= 0:
             continue
         falta_fomag[m] -= toma_fomag
@@ -448,6 +467,7 @@ def cubrir_faltante_molecula(pesos, disp, mol_map, codigos_fomag, comerciales,
                 [['Ponderado', 'Ponderado_Fomag', 'Peso']].sum())
     disp['Disponible'] += disp['Cubre_Molecula']
     disp['Colchon'] -= disp['Cubre_Molecula']
+    disp = disp.drop(columns='Colchon_Libre')
     return pesos, disp
 
 def lotes_repartibles_desde_archivo(df, hoy=None, meses_minimos=0, col_codigo='Codigo Articulo', col_lote='Lote',
@@ -514,7 +534,7 @@ def asignar_lotes(rep, lotes, grupos_distancia, col_codigo='CODIGO', col_bodega=
 def generar_abastecimiento(df_prescrita,stock_cedi, pedidos,
                            codigos_fomag, transito, info,
                            ruta, mol_map, df_lotes, comerciales, recibidos=None, unidades=None,
-                           pendientes=None, stock_puntos=None):
+                           pendientes=None, stock_puntos=None, dias_guarda=0):
 
     pond = ponderar_prescrita(df_prescrita,
                               codigos_fomag=codigos_fomag)  # pesos 50/30/20 con filtro de códigos de FOMAG
@@ -547,7 +567,7 @@ def generar_abastecimiento(df_prescrita,stock_cedi, pedidos,
     # Para mostrar en Reservas, la Demanda Mensual es solo consumo (los pendientes van en su propia columna)
     disp['Demanda_Mensual'] = np.ceil(disp['CODIGO'].map(pond_consumo.groupby('CODIGO')['Ponderado'].sum()).fillna(0)).astype(
         'int64')
-    pesos, disp = cubrir_faltante_molecula(pesos, disp, mol_map, codigos_fomag, comerciales)
+    pesos, disp = cubrir_faltante_molecula(pesos, disp, mol_map, codigos_fomag, comerciales, dias_guarda=dias_guarda)
 
     disp['Enviado'] = disp['CODIGO'].map(enviado.groupby('CODIGO')['Enviado'].sum()).fillna(0).astype('int64')
     disp['Pendientes'] = (disp['CODIGO'].map(pendientes.groupby('CODIGO')['Pendientes'].sum()).fillna(0).astype('int64')
