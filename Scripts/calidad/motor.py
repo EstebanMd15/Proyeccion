@@ -1,7 +1,7 @@
 import uuid
 from datetime import timedelta
 import pandas as pd
-from Scripts import config
+from Scripts.calidad import config
 
 def evaluar(valor, rango):
     if valor is None:

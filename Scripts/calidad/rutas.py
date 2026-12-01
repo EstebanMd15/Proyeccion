@@ -1,6 +1,6 @@
 from datetime import datetime, date
 from Scripts.calidad import sheets
-from Scripts import config
+from Scripts.calidad import config
 import gspread
 import pandas as pd
 from fastapi import APIRouter, Request, Form

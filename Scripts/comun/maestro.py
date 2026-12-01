@@ -1,4 +1,4 @@
-from Scripts.config import CONTRATO_FOMAG_VIGENTE
+from Scripts.comun.config import CONTRATO_FOMAG_VIGENTE
 
 def _cum_y_expediente(seire):
     """Normaliza un CUM 'expediente-consecutivo' (sin ceros a la izquierda).

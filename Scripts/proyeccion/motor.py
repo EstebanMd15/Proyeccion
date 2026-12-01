@@ -1,7 +1,8 @@
 import pandas as pd
 import numpy as np
 
-from Scripts import config
+from Scripts.comun import config as config_comun
+from Scripts.proyeccion import config
 from Scripts.comun.fechas import MESES_ES, etiqueta_mes
 
 
@@ -938,7 +939,7 @@ class ProyeccionProcessor:
                              "dentro de 2026 (Remisiones en la base arranca en enero 2026).")
 
     def procesar(self):
-        if getattr(config, 'APARTAR_ULTIMO_MES_VISUAL', True):
+        if getattr(config_comun, 'APARTAR_ULTIMO_MES_VISUAL', True):
             self.apartar_consumo_mes_visual()
         self.limpiar_datos()
         self._validar_datos()

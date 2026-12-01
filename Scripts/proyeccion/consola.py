@@ -1,7 +1,7 @@
 from Scripts.proyeccion.carga import cargar_datos
 from Scripts.proyeccion.exportar import exportar_excel
 from Scripts.proyeccion.motor import ProyeccionProcessor
-from Scripts.config import RUTA_DISPENSACION, RUTA_MAESTRO, RUTA_MOLECULAS, RUTA_PENDIENTES_DISP, \
+from Scripts.proyeccion.config import RUTA_DISPENSACION, RUTA_MAESTRO, RUTA_MOLECULAS, RUTA_PENDIENTES_DISP, \
     RUTA_PENDIENTES_REM, RUTA_REMISIONES, RUTA_STOCK_BODEGA, RUTA_STOCK_PUNTOS
 
 

@@ -4,7 +4,7 @@ from datetime import date, datetime
 from openpyxl.styles import Font, Alignment, PatternFill
 from openpyxl.worksheet.datavalidation import DataValidation
 
-from Scripts.config import TEXTO_MATRIZ, CODIGOS_MATRIZ_RIESGO
+from Scripts.comun.config import TEXTO_MATRIZ, CODIGOS_MATRIZ_RIESGO
 from Scripts.proyeccion.motor import ProyeccionProcessor
 from Scripts.comun.excel import limpiar_df
 

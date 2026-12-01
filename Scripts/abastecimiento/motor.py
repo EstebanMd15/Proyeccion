@@ -1,4 +1,3 @@
-from Scripts import config
 import numpy as np
 import pandas as pd
 
@@ -6,6 +5,9 @@ from openpyxl.styles import PatternFill
 from Scripts.comun.excel import limpiar_df
 from Scripts.comun.fechas import etiqueta_mes
 from Scripts.proyeccion.motor import ProyeccionProcessor
+from Scripts.comun import config as config_comun
+from Scripts.abastecimiento import config
+
 
 COLORES_ESTADO = {'SE ENVIA': 'D9EAD3', 'NO SE ENVIA': 'FF9B9B', 'SIN STOCK': 'FFE699', 'SIN ROTACIÓN': 'D9D9D9'}
 
@@ -30,7 +32,7 @@ def ponderar_prescrita(df, col_periodo='PERIODO', col_codigo='CODIGO',
 
     #2. Los 3 meses (mismos que la proyeccion, si el df viene filtrado al rango)
     periodos = sorted(df[col_periodo].unique())
-    if getattr(config, 'APARTAR_ULTIMO_MES_VISUAL', True):
+    if getattr(config_comun, 'APARTAR_ULTIMO_MES_VISUAL', True):
         periodos = periodos[:-1]
 
     if len(periodos) < 3:
@@ -282,7 +284,7 @@ def hoja_consumos(df, codigos_fomag, info, col_periodo='PERIODO', col_codigo='CO
 
     periodos = sorted(df[col_periodo].unique())
     visual = []
-    if getattr(config, 'APARTAR_ULTIMO_MES_VISUAL', True):
+    if getattr(config_comun, 'APARTAR_ULTIMO_MES_VISUAL', True):
         visual, periodos = periodos[-1:], periodos[:-1]
     meses = periodos[-3:]
     pesos_mes = dict(zip(meses, [0.20, 0.30, 0.50]))
@@ -634,8 +636,8 @@ def info_producto_desde_maestro(maestro, col_codigo='Codigo'):
 def enriquecer_matriz(matriz, info, transito_total, col_codigo='CODIGO'):
     matriz = matriz.copy()
     # Comentario
-    riesgo = set(config.CODIGOS_MATRIZ_RIESGO)
-    matriz['Comentario'] = np.where(matriz[col_codigo].isin(riesgo), config.TEXTO_MATRIZ, '')
+    riesgo = set(config_comun.CODIGOS_MATRIZ_RIESGO)
+    matriz['Comentario'] = np.where(matriz[col_codigo].isin(riesgo), config_comun.TEXTO_MATRIZ, '')
     # Total en tránsito por código (0 si no tiene)
     matriz['Total Tránsito'] = matriz[col_codigo].map(transito_total).fillna(0)
     # Pegar info de producto
@@ -732,7 +734,7 @@ def hoja_zona(consumos, rep, enviado, pesos, disp, info, bodegas_zona, col_codig
     h['Solo Sugerido'] = h['Sugerido'] - h['Solo Pendiente']
     h = h.rename(columns={'Sugerido': 'Sugerido + Pendiente'})
 
-    h['Comentario'] = np.where(h[col_codigo].isin(set(config.CODIGOS_MATRIZ_RIESGO)), config.TEXTO_MATRIZ, '')
+    h['Comentario'] = np.where(h[col_codigo].isin(set(config_comun.CODIGOS_MATRIZ_RIESGO)), config_comun.TEXTO_MATRIZ, '')
     h = h.merge(info, on=col_codigo, how='left')
     info_cols = [c for c in info.columns if c != col_codigo]
     cols = ([col_codigo] + info_cols + ['Comentario', col_bodega, 'Sucursal', 'Zona'] + cols_consumo +

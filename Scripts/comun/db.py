@@ -1,6 +1,6 @@
 import pandas as pd
 from sqlalchemy import create_engine, text
-from Scripts import config
+from Scripts.comun import config
 
 _engine = None
 

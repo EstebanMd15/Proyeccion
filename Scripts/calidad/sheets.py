@@ -2,7 +2,7 @@ import time
 import pandas as pd
 import gspread
 
-from Scripts import config
+from Scripts.calidad import config
 
 _libro = None
 _encabezados = None
