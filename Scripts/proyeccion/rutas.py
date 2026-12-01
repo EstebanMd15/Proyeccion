@@ -10,7 +10,7 @@ from Scripts.proyeccion.exportar import exportar_excel
 from Scripts.proyeccion.motor import ProyeccionProcessor
 from Scripts.comun.plantillas import templates
 from Scripts.comun.respuestas import respuesta_excel, respuesta_excel_df
-from Scripts import db
+from Scripts.comun import db
 
 router = APIRouter()
 

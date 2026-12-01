@@ -10,7 +10,7 @@ from Scripts.comun.lectura import leer_csv_pipe, leer_con_encabezado
 from Scripts.comun.maestro import medicamentos_comerciales, codigos_fomag_desde_archivo
 from Scripts.abastecimiento import motor
 from Scripts.comun.plantillas import templates
-from Scripts import db
+from Scripts.comun import db
 
 router = APIRouter()
 
