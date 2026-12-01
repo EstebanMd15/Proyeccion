@@ -31,7 +31,7 @@ import pandas as pd
 from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.utils import get_column_letter
 
-from Scripts.processor import ProyeccionProcessor
+from Scripts.proyeccion.motor import ProyeccionProcessor
 
 INVIMA_EXCLUIDOS = {'VENCIDO', 'DESISTIDO', 'NEGADO', 'CANCELADO', 'ABANDONO'}
 N_OPCIONES = 3

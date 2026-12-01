@@ -4,10 +4,9 @@ from datetime import date, datetime
 from openpyxl.styles import Font, Alignment, PatternFill
 from openpyxl.worksheet.datavalidation import DataValidation
 
-from Scripts import processor
 from Scripts.config import RUTA_MAESTRO, RUTA_DISPENSACION, RUTA_REMISIONES, RUTA_STOCK_BODEGA, RUTA_STOCK_PUNTOS, \
     RUTA_MOLECULAS, RUTA_PENDIENTES_REM, RUTA_PENDIENTES_DISP, TEXTO_MATRIZ, CODIGOS_MATRIZ_RIESGO
-from Scripts.processor import ProyeccionProcessor
+from Scripts.proyeccion.motor import ProyeccionProcessor
 from Scripts.comun.lectura import leer_csv_pipe, leer_con_encabezado
 from Scripts.comun.excel import limpiar_df
 

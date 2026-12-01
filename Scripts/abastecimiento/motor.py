@@ -5,7 +5,7 @@ import pandas as pd
 from openpyxl.styles import PatternFill
 from Scripts.comun.excel import limpiar_df
 from Scripts.comun.fechas import etiqueta_mes
-from Scripts.processor import ProyeccionProcessor
+from Scripts.proyeccion.motor import ProyeccionProcessor
 
 COLORES_ESTADO = {'SE ENVIA': 'D9EAD3', 'NO SE ENVIA': 'FF9B9B', 'SIN STOCK': 'FFE699', 'SIN ROTACIÓN': 'D9D9D9'}
 
