@@ -4,10 +4,8 @@ from datetime import date, datetime
 from openpyxl.styles import Font, Alignment, PatternFill
 from openpyxl.worksheet.datavalidation import DataValidation
 
-from Scripts.config import RUTA_MAESTRO, RUTA_DISPENSACION, RUTA_REMISIONES, RUTA_STOCK_BODEGA, RUTA_STOCK_PUNTOS, \
-    RUTA_MOLECULAS, RUTA_PENDIENTES_REM, RUTA_PENDIENTES_DISP, TEXTO_MATRIZ, CODIGOS_MATRIZ_RIESGO
+from Scripts.config import TEXTO_MATRIZ, CODIGOS_MATRIZ_RIESGO
 from Scripts.proyeccion.motor import ProyeccionProcessor
-from Scripts.comun.lectura import leer_csv_pipe, leer_con_encabezado
 from Scripts.comun.excel import limpiar_df
 
 # Fila de procedencia: de donde sale cada columna. Se escribe encima de los
@@ -104,31 +102,6 @@ def _descripcion_columna(col):
     if m:
         return f"{m.group(1)} - Consumo del mes (uno de los 3 meses del cálculo 50/30/20)"
     return ''
-
-def cargar_datos(RUTA_MAESTRO, RUTA_DISPENSACION, RUTA_REMISIONES, RUTA_STOCK_BODEGA,
-                 RUTA_STOCK_PUNTOS, RUTA_MOLECULAS, RUTA_PENDIENTES_DISP=None, RUTA_PENDIENTES_REM=None,):
-    maestro = leer_con_encabezado(RUTA_MAESTRO, 'Codigo')
-    molecula_compra = leer_con_encabezado(RUTA_MOLECULAS, 'Codigo Articulo')
-    consumo_dispensacion = pd.read_excel(RUTA_DISPENSACION)
-    consumo_remisiones = pd.read_excel(RUTA_REMISIONES)
-    stock_bodega = leer_con_encabezado(RUTA_STOCK_BODEGA, 'Codigo Articulo')
-    stock_puntos = leer_con_encabezado(RUTA_STOCK_PUNTOS, 'Codigo Articulo')
-
-    cols_pend_disp = ['Cod. Artículo', 'Cant. Pendiente', 'Npmbre EPS']
-    if RUTA_PENDIENTES_DISP is not None:
-        pendientes_disp = leer_csv_pipe(RUTA_PENDIENTES_DISP, 'Cod. Artículo',
-                                        cols=cols_pend_disp)
-    else:
-        pendientes_disp = pd.DataFrame(columns=cols_pend_disp)
-
-    cols_pend_rem = ['Código Articulo', 'Pendientes Und']
-    if RUTA_PENDIENTES_REM is not None:
-        pendientes_rem = leer_con_encabezado(RUTA_PENDIENTES_REM, 'Código Articulo')[cols_pend_rem]
-    else:
-        pendientes_rem = pd.DataFrame(columns=cols_pend_rem)
-
-    return (maestro, consumo_dispensacion, consumo_remisiones, stock_bodega, stock_puntos,
-            molecula_compra, pendientes_disp, pendientes_rem)
 
 def _valorizar_estado(sub, col_cantidad):
 
@@ -416,35 +389,3 @@ def exportar_excel(processor, ruta=None, buffer=None):
         print(f'       {nombre:<18} {len(sub):>6,} filas x {len(sub.columns):>2} columnas')
     return ruta
 
-def main():
-    datos = cargar_datos(RUTA_MAESTRO, RUTA_DISPENSACION, RUTA_REMISIONES, RUTA_STOCK_BODEGA,
-                         RUTA_STOCK_PUNTOS, RUTA_MOLECULAS, RUTA_PENDIENTES_DISP, RUTA_PENDIENTES_REM)
-
-    processor = ProyeccionProcessor(*datos)
-    processor.procesar()
-
-
-    processor.auditoria_integridad()
-    processor.imprimir_resumen_contratos()
-    exportar_excel(processor)
-
-    df = processor.maestro_consumo
-    cantPas = df['Cantidad Pastillas']
-
-    a_m_disp = df['Rotacion_Dispensacion'].isin(['A', 'M']) & (cantPas >= 2)
-    malos_disp = df[a_m_disp & (df['Pedir_Dispensacion_Total'] % cantPas != 0)]
-    print('A/M disp fuera del multiplo: ', len(malos_disp))
-
-    a_m_rem = df['Rotacion_Remisiones'].isin(['A', 'M']) & (cantPas >= 2)
-    malos_rem = df[a_m_rem & (df['Pedir_Remisiones'] % cantPas != 0)]
-    print('A/M rem fuera del multiplo: ', len(malos_rem))
-
-    for col, rot in [('Pedir_Dispensacion_Total', 'Rotacion_Dispensacion'),
-                     ('Pedir_Remisiones', 'Rotacion_Remisiones')]:
-        rot_B = (df[rot] == 'B') & (cantPas >= 2)
-
-        fuera = df[rot_B & (df[col] % cantPas != 0)]
-        print(f'B {col} fuera del multiplo: ', len(fuera))
-
-if __name__ == '__main__':
-    main()

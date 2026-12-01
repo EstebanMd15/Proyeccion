@@ -5,7 +5,8 @@ from fastapi import APIRouter, Request, File, UploadFile, Form
 from datetime import date
 
 from fastapi.responses import JSONResponse
-from Scripts.main import cargar_datos, exportar_excel
+from Scripts.proyeccion.carga import cargar_datos
+from Scripts.proyeccion.exportar import exportar_excel
 from Scripts.proyeccion.motor import ProyeccionProcessor
 from Scripts.comun.plantillas import templates
 from Scripts.comun.respuestas import respuesta_excel, respuesta_excel_df
