@@ -1,6 +1,7 @@
 import uuid
 from datetime import datetime, date, timedelta
-from Scripts import config, sheets
+from Scripts.calidad import sheets
+from Scripts import config
 import gspread
 import pandas as pd
 from fastapi import APIRouter, Request, Form

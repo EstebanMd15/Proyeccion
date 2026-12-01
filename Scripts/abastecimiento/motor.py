@@ -5,6 +5,7 @@ import pandas as pd
 from openpyxl.styles import PatternFill
 from Scripts.comun.excel import limpiar_df
 from Scripts.comun.fechas import etiqueta_mes
+from Scripts.processor import ProyeccionProcessor
 
 COLORES_ESTADO = {'SE ENVIA': 'D9EAD3', 'NO SE ENVIA': 'FF9B9B', 'SIN STOCK': 'FFE699', 'SIN ROTACIÓN': 'D9D9D9'}
 
@@ -64,6 +65,11 @@ def calcular_pesos(pond, col_codigo='CODIGO'):
     pond['Peso'] = (pond['Ponderado'] / total_codigo).fillna(0)
 
     return pond
+
+def rotacion_por_punto(pond, col_bodega='CODIGO BODEGA'):
+    """Rotación A/M/B de cada código dentro de su punto: Pareto 80/95 sobre el consumo ponderado.
+    Devuelve una serie alineada al índice de pond."""
+    return pond.groupby(col_bodega)['Ponderado'].transform(lambda s: ProyeccionProcessor)
 
 def descontar_enviado(pond, enviado, mol_map, codigos_fomag=None, comerciales=None,
                       col_codigo='CODIGO', col_bodega='CODIGO BODEGA'):

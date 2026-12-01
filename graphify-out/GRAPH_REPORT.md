@@ -1,17 +1,17 @@
-# Graph Report - Proyeccion  (2026-11-30)
+# Graph Report - Proyeccion  (2026-12-01)
 
 ## Corpus Check
-- 27 files · ~22,177 words
+- 28 files · ~22,235 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 3 file(s) not represented in the graph (top: (none) 1, .toml 1, .css 1)
 
 ## Summary
-- 305 nodes · 665 edges · 10 communities (9 shown, 1 thin omitted)
-- Extraction: 94% EXTRACTED · 6% INFERRED · 0% AMBIGUOUS · INFERRED: 39 edges (avg confidence: 0.89)
+- 308 nodes · 672 edges · 10 communities (9 shown, 1 thin omitted)
+- Extraction: 94% EXTRACTED · 6% INFERRED · 0% AMBIGUOUS · INFERRED: 40 edges (avg confidence: 0.89)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `378d111e`
+- Built from commit: `5da1550a`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -21,13 +21,13 @@
 - API Web y Consultas BD
 - Formularios Web y Dependencias
 - motor.py
-- Configuracion de Graphify
-- calidad_temp.py
 - main.py
+- Configuracion de Graphify
+- calidad/rutas.py
 - menu.py
 
 ## God Nodes (most connected - your core abstractions)
-1. `ProyeccionProcessor` - 37 edges
+1. `ProyeccionProcessor` - 39 edges
 2. `abastecimiento_reparto()` - 20 edges
 3. `generar_abastecimiento()` - 19 edges
 4. `generar_mejor_opcion()` - 11 edges
@@ -62,35 +62,35 @@
 
 ### Community 0 - "abastecimiento/motor.py"
 Cohesion: 0.08
-Nodes (35): asignar_lotes(), calcular_disponible(), calcular_pesos(), construir_matriz(), construir_matriz_transito(), construir_reservas(), cubrir_faltante_molecula(), descontar_enviado() (+27 more)
+Nodes (33): asignar_lotes(), calcular_disponible(), calcular_pesos(), construir_matriz(), construir_matriz_transito(), construir_reservas(), cubrir_faltante_molecula(), descontar_enviado() (+25 more)
 
 ### Community 1 - "Motor de Proyeccion de Compras"
 Cohesion: 0.08
-Nodes (4): main(), _valorizar_estado(), calcular_mejor_opcion(), ProyeccionProcessor
+Nodes (4): rotacion_por_punto(), main(), _valorizar_estado(), ProyeccionProcessor
 
 ### Community 2 - "API Web y Consultas BD"
-Cohesion: 0.09
-Nodes (23): abastecimiento_consumo(), abastecimiento_pagina(), reparto_pagina(), codigos_fomag_desde_archivo(), _cum_y_expediente(), medicamentos_comerciales(), respuesta_excel(), respuesta_excel_df() (+15 more)
+Cohesion: 0.08
+Nodes (26): abastecimiento_consumo(), abastecimiento_pagina(), reparto_pagina(), leer_con_encabezado(), leer_csv_pipe(), codigos_fomag_desde_archivo(), _cum_y_expediente(), medicamentos_comerciales() (+18 more)
 
 ### Community 3 - "Formularios Web y Dependencias"
 Cohesion: 0.06
 Nodes (43): fastapi, jinja2, openpyxl 3.1.5, pandas 3.0.3, PyMySQL, python-multipart, SQLAlchemy, streamlit 1.60.0 (+35 more)
 
 ### Community 4 - "motor.py"
-Cohesion: 0.16
-Nodes (10): candidatos(), _cod(), _empates(), exportar(), _fila(), generar_mejor_opcion(), lp_desde_archivo(), _molecula() (+2 more)
+Cohesion: 0.15
+Nodes (11): calcular_mejor_opcion(), candidatos(), _cod(), _empates(), exportar(), _fila(), generar_mejor_opcion(), lp_desde_archivo() (+3 more)
+
+### Community 5 - "main.py"
+Cohesion: 0.22
+Nodes (7): limpiar_df(), _cols_pendientes(), construir_hojas(), _descripcion_columna(), exportar_excel(), colorear_encabezados(), _escribir()
 
 ### Community 6 - "Configuracion de Graphify"
 Cohesion: 0.31
 Nodes (3): graphify skill (.claude/skills/graphify/SKILL.md), /graphify trigger, graphify-out knowledge graph
 
-### Community 7 - "calidad_temp.py"
+### Community 7 - "calidad/rutas.py"
 Cohesion: 0.10
 Nodes (24): armar_equipos(), armar_lectura(), contar(), dashboard(), equipos_guardar(), equipos_pagina(), estado_equipos(), estado_general() (+16 more)
-
-### Community 8 - "main.py"
-Cohesion: 0.15
-Nodes (8): limpiar_df(), etiqueta_mes(), _cols_pendientes(), construir_hojas(), _descripcion_columna(), exportar_excel(), colorear_encabezados(), _escribir()
 
 ### Community 10 - "menu.py"
 Cohesion: 0.60
@@ -102,24 +102,24 @@ Nodes (3): compras_pagina(), home(), inventarios_pagina()
 
 ## Knowledge Gaps
 - **10 isolated node(s):** `pandas 3.0.3`, `streamlit 1.60.0`, `GET /abastecimiento/consumo`, `seccion template variable`, `GET /rotacion/{tipo}` (+5 more)
-  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 78 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 79 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
 - **1 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `ProyeccionProcessor` connect `Motor de Proyeccion de Compras` to `main.py`, `API Web y Consultas BD`, `motor.py`?**
-  _High betweenness centrality (0.175) - this node is a cross-community bridge._
-- **Are the 3 inferred relationships involving `ProyeccionProcessor` (e.g. with `_valorizar_estado()` and `calcular_mejor_opcion()`) actually correct?**
-  _`ProyeccionProcessor` has 3 INFERRED edges - model-reasoned connections that need verification._
+- **Why does `ProyeccionProcessor` connect `Motor de Proyeccion de Compras` to `abastecimiento/motor.py`, `API Web y Consultas BD`, `motor.py`, `main.py`?**
+  _High betweenness centrality (0.191) - this node is a cross-community bridge._
+- **Are the 4 inferred relationships involving `ProyeccionProcessor` (e.g. with `rotacion_por_punto()` and `_valorizar_estado()`) actually correct?**
+  _`ProyeccionProcessor` has 4 INFERRED edges - model-reasoned connections that need verification._
 - **What connects `pandas 3.0.3`, `streamlit 1.60.0`, `GET /abastecimiento/consumo` to the rest of the system?**
   _10 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `abastecimiento/motor.py` be split into smaller, more focused modules?**
   _Cohesion score 0.08106219426974144 - nodes in this community are weakly interconnected._
-- **Why does `calcular_mejor_opcion()` connect `Motor de Proyeccion de Compras` to `abastecimiento/motor.py`, `motor.py`?**
-  _High betweenness centrality (0.023) - this node is a cross-community bridge._
+- **Why does `abastecimiento_reparto()` connect `abastecimiento/motor.py` to `API Web y Consultas BD`?**
+  _High betweenness centrality (0.021) - this node is a cross-community bridge._
 - **Should `Motor de Proyeccion de Compras` be split into smaller, more focused modules?**
-  _Cohesion score 0.07777777777777778 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.07676767676767676 - nodes in this community are weakly interconnected._
 
 ### Low-confidence Hints
 _AMBIGUOUS edges — the extractor was unsure. Verify before acting on these._

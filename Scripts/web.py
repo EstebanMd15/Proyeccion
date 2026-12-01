@@ -10,14 +10,15 @@ from Scripts.comun.respuestas import respuesta_excel, respuesta_excel_df
 from Scripts import menu
 from Scripts.mejor_opcion import rutas as rutas_mejor_opcion
 from Scripts.abastecimiento import rutas as rutas_abastecimiento
+from Scripts.calidad import rutas as rutas_calidad
 
 from fastapi.staticfiles import StaticFiles
 import uuid
-from Scripts import db, calidad_temp
+from Scripts import db
 
 
 app = FastAPI()
-app.include_router(calidad_temp.router)
+app.include_router(rutas_calidad.router)
 app.include_router(rutas_mejor_opcion.router)
 app.include_router(menu.router)
 app.include_router(rutas_abastecimiento.router)
