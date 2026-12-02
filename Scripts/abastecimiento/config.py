@@ -1,5 +1,3 @@
-
-
 #Interruptor de redondeo de blister para aplicarlo o no al abastecimiento
 REDONDEO_BLISTER_ABASTECIMIENTO = False
 #Cantidades mayores a este umbral se redondean por blister, menor a caja o presentación

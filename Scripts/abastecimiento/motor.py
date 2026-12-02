@@ -612,14 +612,6 @@ def stock_cedi_desde_archivo(df, col_codigo='Codigo Articulo', col_cantidad='Uni
     serie = serie[serie > 0]
     return serie.to_dict()
 
-def restar_transito(rep, transito, col_valor='Unidades'):
-    if transito is None or transito.empty:
-        return rep
-    rep = rep.merge(transito, on=['CODIGO', 'CODIGO BODEGA'], how='left')
-    rep['Transito'] = rep['Transito'].fillna(0)
-    rep[col_valor] = (rep[col_valor] - rep['Transito']).clip(lower=0)
-    return rep.drop(columns='Transito')
-
 def info_producto_desde_maestro(maestro, col_codigo='Codigo'):
     cols = ['Nombre', 'Presentación', 'Grupo', 'Pastillas', 'Nombre Comercial', 'Ultimo Costo']
     info = maestro[[col_codigo] + cols + list(MARCAS_MAESTRO)].copy()

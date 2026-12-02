@@ -1,17 +1,17 @@
-# Graph Report - Proyeccion  (2026-12-01)
+# Graph Report - Motor_BI  (2026-12-02)
 
 ## Corpus Check
-- 34 files · ~21,958 words
+- 34 files · ~21,929 words
 - Verdict: corpus is large enough that graph structure adds value.
-- Unclassified: 3 file(s) not represented in the graph (top: (none) 1, .toml 1, .css 1)
+- Unclassified: 2 file(s) not represented in the graph (top: (none) 1, .css 1)
 
 ## Summary
-- 312 nodes · 695 edges · 9 communities
+- 311 nodes · 694 edges · 10 communities (9 shown, 1 thin omitted)
 - Extraction: 94% EXTRACTED · 6% INFERRED · 0% AMBIGUOUS · INFERRED: 40 edges (avg confidence: 0.89)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `961acbd2`
+- Built from commit: `ab0dcdba`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -24,6 +24,7 @@
 - exportar.py
 - Configuracion de Graphify
 - calidad/rutas.py
+- mejor_opcion_pagina
 - menu.py
 
 ## God Nodes (most connected - your core abstractions)
@@ -58,7 +59,7 @@
 - **Generated Excel files feeding the reparto form** — templates_abastecimiento_consumo_descargarconsumoabastecimiento, templates_proyeccion_submit_handler, templates_reparto_archivos_requeridos, templates_reparto_endpoint_abastecimiento_reparto [INFERRED 0.85]
 - **Module navigation from home to Compras and Inventarios sections** — templates_home, templates_compras, templates_inventarios, templates_base_topbar_nav [INFERRED 0.95]
 
-## Communities (9 total, 0 thin omitted)
+## Communities (10 total, 1 thin omitted)
 
 ### Community 0 - "abastecimiento/motor.py"
 Cohesion: 0.08
@@ -69,8 +70,8 @@ Cohesion: 0.08
 Nodes (4): rotacion_por_punto(), main(), _valorizar_estado(), ProyeccionProcessor
 
 ### Community 2 - "API Web y Consultas BD"
-Cohesion: 0.08
-Nodes (26): abastecimiento_consumo(), abastecimiento_pagina(), reparto_pagina(), consultar_abastecimiento(), consultar_dispensacion(), consultar_remisiones(), get_engine(), periodos_cargados() (+18 more)
+Cohesion: 0.10
+Nodes (25): abastecimiento_consumo(), abastecimiento_pagina(), reparto_pagina(), consultar_abastecimiento(), consultar_dispensacion(), consultar_remisiones(), get_engine(), periodos_cargados() (+17 more)
 
 ### Community 3 - "Formularios Web y Dependencias"
 Cohesion: 0.06
@@ -81,7 +82,7 @@ Cohesion: 0.15
 Nodes (11): calcular_mejor_opcion(), candidatos(), _cod(), _empates(), exportar(), _fila(), generar_mejor_opcion(), lp_desde_archivo() (+3 more)
 
 ### Community 5 - "exportar.py"
-Cohesion: 0.14
+Cohesion: 0.13
 Nodes (8): limpiar_df(), etiqueta_mes(), _cols_pendientes(), construir_hojas(), _descripcion_columna(), exportar_excel(), colorear_encabezados(), _escribir()
 
 ### Community 6 - "Configuracion de Graphify"
@@ -89,7 +90,7 @@ Cohesion: 0.31
 Nodes (3): graphify skill (.claude/skills/graphify/SKILL.md), /graphify trigger, graphify-out knowledge graph
 
 ### Community 7 - "calidad/rutas.py"
-Cohesion: 0.11
+Cohesion: 0.10
 Nodes (24): armar_equipos(), armar_lectura(), contar(), estado_equipos(), estado_general(), evaluar(), jornada_actual(), _o_na() (+16 more)
 
 ### Community 10 - "menu.py"
@@ -102,7 +103,8 @@ Nodes (3): compras_pagina(), home(), inventarios_pagina()
 
 ## Knowledge Gaps
 - **10 isolated node(s):** `pandas 3.0.3`, `streamlit 1.60.0`, `GET /abastecimiento/consumo`, `seccion template variable`, `GET /rotacion/{tipo}` (+5 more)
-  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 77 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 76 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+- **1 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
@@ -114,7 +116,7 @@ _Questions this graph is uniquely positioned to answer:_
 - **What connects `pandas 3.0.3`, `streamlit 1.60.0`, `GET /abastecimiento/consumo` to the rest of the system?**
   _10 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `abastecimiento/motor.py` be split into smaller, more focused modules?**
-  _Cohesion score 0.08220211161387632 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.08470588235294117 - nodes in this community are weakly interconnected._
 - **Why does `dashboard()` connect `calidad/rutas.py` to `abastecimiento/motor.py`?**
   _High betweenness centrality (0.022) - this node is a cross-community bridge._
 - **Should `ProyeccionProcessor` be split into smaller, more focused modules?**
