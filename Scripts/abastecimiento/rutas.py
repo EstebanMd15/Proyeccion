@@ -8,7 +8,7 @@ from fastapi.responses import JSONResponse
 from Scripts.comun.respuestas import respuesta_excel_df, respuesta_excel
 from Scripts.comun.lectura import leer_csv_pipe, leer_con_encabezado
 from Scripts.comun.maestro import medicamentos_comerciales, codigos_fomag_desde_archivo
-from Scripts.abastecimiento import motor
+from Scripts.abastecimiento import motor, entradas
 from Scripts.comun.plantillas import templates
 from Scripts.comun import db
 
@@ -40,31 +40,31 @@ def abastecimiento_reparto(
         if 'Parametros' not in pd.ExcelFile(proyeccion.file).sheet_names:
             raise ValueError("La Proyección no trae la hoja Parametros; genérala de nuevo desde el módulo de Proyección")
         proyeccion.file.seek(0)
-        dias_guarda = motor.dias_guarda_desde_proyeccion(
+        dias_guarda = entradas.dias_guarda_desde_proyeccion(
             pd.read_excel(proyeccion.file, sheet_name='Parametros', header=None))
         df_transito = leer_con_encabezado(transito.file, 'Codigo')
         df_maestro = leer_con_encabezado(maestro.file, 'Codigo')
         df_fomag = leer_csv_pipe(cto_fomag.file, 'Código Articulo', cols=['Nro. Contrato',
                                                                           'Código Articulo', 'Estado Referencia', 'Codigo Padre', 'Código Cum.1'])
         comerciales = medicamentos_comerciales(df_maestro)
-        mol_map = motor.molecula_por_codigo(df_todo)
-        stock_cedi = motor.stock_cedi_desde_archivo(df_cedi)
-        pedidos = motor.pedidos_canal_desde_proyeccion(df_todo)
+        mol_map = entradas.molecula_por_codigo(df_todo)
+        stock_cedi = entradas.stock_cedi_desde_archivo(df_cedi)
+        pedidos = entradas.pedidos_canal_desde_proyeccion(df_todo)
         codigos_fomag = codigos_fomag_desde_archivo(df_fomag, df_maestro, comerciales)
-        trans = motor.transito_desde_archivo(df_transito)
+        trans = entradas.transito_desde_archivo(df_transito)
         rec = None
         if recibidos is not None and recibidos.filename:
-            rec = motor.transito_desde_archivo(leer_con_encabezado(recibidos.file, 'Codigo'), recibidos=True)
+            rec = entradas.transito_desde_archivo(leer_con_encabezado(recibidos.file, 'Codigo'), recibidos=True)
         pend = None
         if pendientes is not None and pendientes.filename:
-            pend = motor.pendientes_desde_archivo(leer_csv_pipe(pendientes.file, 'Cod. Artículo', cols=[
+            pend = entradas.pendientes_desde_archivo(leer_csv_pipe(pendientes.file, 'Cod. Artículo', cols=[
                 'Cod. Artículo', 'Bodega', 'Npmbre EPS', 'Cant. Pendiente'
             ]))
         stk = None
         if valorizado_puntos is not None and valorizado_puntos.filename:
-            stk = motor.stock_puntos_desde_archivo(leer_con_encabezado(valorizado_puntos.file, 'Codigo Articulo'))
-        info = motor.info_producto_desde_maestro(df_maestro)
-        unidades = motor.obtener_unidades_redondeo(df_maestro)
+            stk = entradas.stock_puntos_desde_archivo(leer_con_encabezado(valorizado_puntos.file, 'Codigo Articulo'))
+        info = entradas.info_producto_desde_maestro(df_maestro)
+        unidades = entradas.obtener_unidades_redondeo(df_maestro)
 
         buffer = io.BytesIO()
         motor.generar_abastecimiento(df_consumo, stock_cedi, pedidos,
