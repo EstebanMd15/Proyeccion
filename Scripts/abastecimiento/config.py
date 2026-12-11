@@ -6,6 +6,9 @@ UMBRAL_BLISTER = 112
 COLUMNA_BLISTER = "Cant. Blister"
 #Porcentaje de abastecimiento propio
 PORCENTAJE_ABASTECIMIENTO = 0.75
+# Rotacion A/M/B de cada código dentro de su punto (Pareto sobre el consumo ponderado del punto)
+UMBRAL_A_ABASTECIMIENTO = 80
+UMBRAL_M_ABASTECIMIENTO = 95
 
 BODEGAS_ABASTECIMIENTO = {
     '280': 'DISP. MENNAR 1',

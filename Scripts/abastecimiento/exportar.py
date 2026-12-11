@@ -103,7 +103,7 @@ def hoja_consumos(df, codigos_fomag, info, col_periodo='PERIODO', col_codigo='CO
     return h[cols].sort_values([col_codigo, 'Demanda Mensual'], ascending=[True, False]).reset_index(drop=True)
 
 def hoja_zona(consumos, rep, enviado, pesos, disp, info, bodegas_zona, col_codigo='CODIGO',
-              col_bodega='CODIGO BODEGA', pendientes=None, stock_puntos=None):
+              col_bodega='CODIGO BODEGA', pendientes=None, stock_puntos=None, rotacion=None):
     """Hoja de zona con la estructura de Consumos: una fila por código + punto de la zona, con los meses de consumo,
     la demanda, los pendientes, el stock del CEDI para repartir, el stock del punto, lo enviado, la necesidad,
     el sugerido y el estado."""
@@ -139,6 +139,11 @@ def hoja_zona(consumos, rep, enviado, pesos, disp, info, bodegas_zona, col_codig
     h['Stock Punto'] = np.rint(pd.to_numeric(h['Stock_Punto'], errors='coerce').fillna(0)).astype('int64')
     h['Necesidad'] = np.rint(h['Necesidad'].fillna(0)).astype('int64')
 
+    if rotacion is None:
+        rotacion = pd.DataFrame(columns=llaves + ['Rotacion'])
+    h = h.merge(rotacion, on=llaves, how='left')
+    h['Rotacion'] = h['Rotacion'].fillna('B')
+
     zona = {b: z for z, bodegas in config.ZONAS_ABASTECIMIENTO.items() for b in bodegas}
     h['Sucursal'] = h[col_bodega].map(config.BODEGAS_ABASTECIMIENTO)
     h['Zona'] = h[col_bodega].map(zona)
@@ -164,7 +169,7 @@ def hoja_zona(consumos, rep, enviado, pesos, disp, info, bodegas_zona, col_codig
     h['Comentario'] = np.where(h[col_codigo].isin(set(config_comun.CODIGOS_MATRIZ_RIESGO)), config_comun.TEXTO_MATRIZ, '')
     h = h.merge(info, on=col_codigo, how='left')
     info_cols = [c for c in info.columns if c != col_codigo]
-    cols = ([col_codigo] + info_cols + ['Comentario', col_bodega, 'Sucursal', 'Zona'] + cols_consumo +
+    cols = ([col_codigo] + info_cols + ['Comentario', col_bodega, 'Sucursal', 'Rotacion', 'Zona'] + cols_consumo +
             ['Pendientes', 'Stock CEDI', 'Stock Punto', 'Enviado', 'Necesidad', 'Sugerido + Pendiente',
              'Solo Sugerido', 'Solo Pendiente','Estado'])
     return h[cols].sort_values([col_codigo, 'Demanda Mensual'], ascending=[True, False]).reset_index(drop=True)
@@ -188,11 +193,11 @@ def construir_reservas(disp, rep, info, col_codigo='CODIGO'):
     if 'Descripción' in info.columns:
         r = r.merge(info[[col_codigo, 'Descripción']], on=col_codigo, how='left')
     r['Pct_Comercial'] = (r['Pct_Comercial'] * 100).round(1)
-    r = r.rename(columns={'Rotacion_Disp': 'Rotacion Disp', 'Stock_CEDI': 'Stock CEDI', 'Pct_Comercial': '% Comercial',
+    r = r.rename(columns={'Stock_CEDI': 'Stock CEDI', 'Pct_Comercial': '% Comercial',
                           'Reserva_Comercial': 'Reserva Comercial', 'Demanda_Mensual': 'Demanda Mensual',
                           'Demanda': 'Demanda Pendiente', 'Cubre_Molecula': 'Cubre Molecula', 'Habilitado_FOMAG': 'Habilitado FOMAG',
                           'Stock_Punto': 'Stock Puntos'})
-    cols = [col_codigo, 'Descripción', 'Rotacion Disp', 'Habilitado FOMAG', 'Stock CEDI', 'Pedir_Disp', 'Pedir_Rem',
+    cols = [col_codigo, 'Descripción', 'Habilitado FOMAG', 'Stock CEDI', 'Pedir_Disp', 'Pedir_Rem',
             '% Comercial', 'Reserva Comercial', 'Demanda Mensual', 'Pendientes', 'Stock Puntos', 'Enviado',
             'Demanda Pendiente', 'Faltante', 'Cubre Molecula', 'Disponible', 'Colchon', 'Repartido']
     return r[[c for c in cols if c in r.columns]].sort_values('Stock CEDI', ascending=False)
@@ -212,7 +217,7 @@ def poner_filtro(ws):
     ws.freeze_panes = 'A2'
 
 def exportar(matriz, matriz_transito, rep, enviado, pesos, disp, info, tabla_pesos,
-             reservas, asignacion, consumos, ruta, pendientes=None, stock_puntos=None):
+             reservas, asignacion, consumos, ruta, pendientes=None, stock_puntos=None, rotacion=None):
 
     renombres = {cod: f'{cod} - {suc}' for cod, suc in config.BODEGAS_ABASTECIMIENTO.items()}
     with pd.ExcelWriter(ruta, engine='openpyxl') as writer:
@@ -221,7 +226,7 @@ def exportar(matriz, matriz_transito, rep, enviado, pesos, disp, info, tabla_pes
         limpiar_df(matriz_transito).rename(columns=renombres).to_excel(writer, sheet_name='Tránsito', index=False)
         for zona, bodegas in config.ZONAS_ABASTECIMIENTO.items():
             sub = limpiar_df(hoja_zona(consumos, rep, enviado, pesos, disp, info, bodegas, pendientes=pendientes,
-                                     stock_puntos=stock_puntos))
+                                     stock_puntos=stock_puntos, rotacion=rotacion,))
             sub.to_excel(writer, sheet_name=zona[:31], index=False)
             pintar_estado(writer.sheets[zona[:31]])
             poner_filtro(writer.sheets[zona[:31]])

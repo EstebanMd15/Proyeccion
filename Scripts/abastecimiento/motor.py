@@ -65,11 +65,6 @@ def calcular_pesos(pond, col_codigo='CODIGO'):
 
     return pond
 
-def rotacion_por_punto(pond, col_bodega='CODIGO BODEGA'):
-    """Rotación A/M/B de cada código dentro de su punto: Pareto 80/95 sobre el consumo ponderado.
-    Devuelve una serie alineada al índice de pond."""
-    return pond.groupby(col_bodega)['Ponderado'].transform(lambda s: ProyeccionProcessor)
-
 def descontar_enviado(pond, enviado, mol_map, codigos_fomag=None, comerciales=None,
                       col_codigo='CODIGO', col_bodega='CODIGO BODEGA'):
     """Demanda pendiente de cada punto = Demanda mensual - lo que ya lo cubre (Tránsito + recibido desde el
@@ -130,13 +125,11 @@ def _redondear_bodegas(exacto, consumo, total, unidad, rotacion, por_blister):
     piso = np.floor(exacto / unidad) * unidad
     techo = np.ceil(exacto / unidad) * unidad
 
-    if rotacion in ("A", "M"):
-        und= techo
-    elif por_blister:
-        und = piso
+    if por_blister:
+        baja = piso
     else:
-        und = piso.where(exacto - piso < unidad * pct, techo)
-
+        baja = piso.where(exacto - piso < unidad * pct, techo)
+    und = techo.where(rotacion.isin(['A', 'M']), baja)
     if und.sum() > total:
         subieron = und.index[und > piso]
         for i in consumo.loc[subieron].sort_values(kind='stable').index:
@@ -145,7 +138,8 @@ def _redondear_bodegas(exacto, consumo, total, unidad, rotacion, por_blister):
                 break
     return und
 
-def repartir(pesos, pedidos, col_codigo='CODIGO', unidades=None, rotaciones=None):
+def repartir(pesos, pedidos, col_codigo='CODIGO', unidades=None,
+             rotaciones=None, col_bodega='CODIGO BODEGA'):
     """Reparte el disponible de cada código entre las bodegas según su peso. Con unidades
         ({codigo: (unidad, por_blister)}) cada bodega recibe blisters o cajas completas."""
     pesos = pesos.copy()
@@ -163,7 +157,7 @@ def repartir(pesos, pedidos, col_codigo='CODIGO', unidades=None, rotaciones=None
         #Redondeo por blister o caja
         unidad, por_blister = unidades.get(codigo, (0, False))
         if unidad >= 2:
-            rot = str(rotaciones.get(codigo, 'B')).strip().upper()
+            rot = grupo[col_bodega].map(lambda b: str(rotaciones.get((codigo, b), 'B')).strip().upper())
             und = _redondear_bodegas(exacto, grupo['Ponderado'], total, unidad, rot, por_blister)
             pesos.loc[grupo.index, 'Unidades'] = und.astype(int).values
             continue
@@ -337,11 +331,20 @@ def asignar_lotes(rep, lotes, grupos_distancia, col_codigo='CODIGO', col_bodega=
 def generar_abastecimiento(df_prescrita,stock_cedi, pedidos,
                            codigos_fomag, transito, info,
                            ruta, mol_map, df_lotes, comerciales, recibidos=None, unidades=None,
-                           pendientes=None, stock_puntos=None, dias_guarda=0):
+                           pendientes=None, stock_puntos=None, dias_guarda=0, dias_rotacion=None):
 
     pond = ponderar_prescrita(df_prescrita,
                               codigos_fomag=codigos_fomag)  # pesos 50/30/20 con filtro de códigos de FOMAG
     pond_consumo = pond.copy()
+
+    dias_rotacion = dias_rotacion or {'A': 30, 'M': 30, 'B': 30}
+    rotacion = rotacion_por_punto(pond)
+    factor = rotacion.map(dias_rotacion) / 30
+    pond[['Ponderado', 'Ponderado_Fomag']] = pond[['Ponderado', 'Ponderado_Fomag']].mul(factor, axis=0)
+    rot_punto = dict(zip(zip(pond['CODIGO'],
+                             pond['CODIGO BODEGA']), rotacion))
+    rot_tabla = pond[['CODIGO', 'CODIGO BODEGA']].assign(Rotacion=rotacion)
+
     if pendientes is not None:
         llaves = ['CODIGO', 'CODIGO BODEGA']
         pond = pond.merge(pendientes, on=llaves, how='outer')
@@ -378,13 +381,14 @@ def generar_abastecimiento(df_prescrita,stock_cedi, pedidos,
     disp['Stock_Punto'] = (np.rint(disp['CODIGO'].map(stock_puntos.groupby('CODIGO')['Stock_Punto'].sum()).fillna(0))
                            .astype('int64') if stock_puntos is not None else 0)
     a_repartir = dict(zip(disp['CODIGO'], disp['Disponible']))
+    # Redondeo por blister o caja según la rotacion de dispensacion de cada código
     if config.REDONDEO_BLISTER_ABASTECIMIENTO and unidades:
-        #Redondeo por blister o caja según la rotacion de dispensacion de cada código
 
-        rotaciones = dict(zip(disp['CODIGO'], disp['Rotacion_Disp']))
+        rotaciones = rot_punto
         rep = repartir(pesos, a_repartir, unidades=unidades, rotaciones=rotaciones)
     else:
         rep = repartir(pesos, a_repartir)
+
     lotes = lotes_repartibles_desde_archivo(df_lotes)
     asignacion = asignar_lotes(rep, lotes, config.GRUPOS_DISTANCIA_ABASTECIMIENTO)
     rep = asignacion.groupby(['CODIGO', 'CODIGO BODEGA'], as_index=False)['Unidades'].sum()
@@ -396,4 +400,10 @@ def generar_abastecimiento(df_prescrita,stock_cedi, pedidos,
     reservas = construir_reservas(disp, rep, info)
     consumos = hoja_consumos(df_prescrita, codigos_fomag, info)
     return exportar(matriz, matriz_transito, rep, enviado, pesos, disp, info, tabla, reservas, asignacion,
-                    consumos, ruta, pendientes=pendientes, stock_puntos=stock_puntos)
+                    consumos, ruta, pendientes=pendientes, stock_puntos=stock_puntos, rotacion=rot_tabla)
+
+def rotacion_por_punto(pond, col_bodega='CODIGO BODEGA'):
+    """Rotación A/M/B de cada código dentro de su punto: Pareto 80/95 sobre el consumo ponderado.
+    Devuelve una serie alineada al índice de pond."""
+    return pond.groupby(col_bodega)['Ponderado'].transform(lambda s: ProyeccionProcessor._pareto_abc(s, config.UMBRAL_A_ABASTECIMIENTO,
+                                                                                                     config.UMBRAL_M_ABASTECIMIENTO,))

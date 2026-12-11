@@ -106,12 +106,10 @@ def pedidos_canal_desde_proyeccion(df, col_codigo='Codigo'):
                                    errors='coerce').fillna(0),
         'Nec_Disp': pd.to_numeric(df['Necesidad_Disp'], errors='coerce').fillna(0),
         'Nec_Rem': pd.to_numeric(df['Necesidad_Rem'], errors='coerce').fillna(0),
-        'Rotacion_Disp': df['Rotacion_Dispensacion'].astype(str).str.strip(),
     })
     return out.groupby('CODIGO', as_index=False).agg(
         Pedir_Disp=('Pedir_Disp', 'sum'), Pedir_Rem=('Pedir_Rem', 'sum'),
-        Nec_Disp=('Nec_Disp', 'sum'), Nec_Rem=('Nec_Rem', 'sum'),
-        Rotacion_Disp=('Rotacion_Disp', 'first'))
+        Nec_Disp=('Nec_Disp', 'sum'), Nec_Rem=('Nec_Rem', 'sum'))
 
 def info_producto_desde_maestro(maestro, col_codigo='Codigo'):
     cols = ['Nombre', 'Presentación', 'Grupo', 'Pastillas', 'Nombre Comercial', 'Ultimo Costo']

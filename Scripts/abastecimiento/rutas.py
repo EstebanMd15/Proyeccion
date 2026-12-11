@@ -2,7 +2,7 @@ import io
 import pandas as pd
 from datetime import date
 
-from fastapi import APIRouter, Request, File, UploadFile
+from fastapi import APIRouter, Request, File, UploadFile, Form
 from fastapi.responses import JSONResponse
 
 from Scripts.comun.respuestas import respuesta_excel_df, respuesta_excel
@@ -24,7 +24,10 @@ def abastecimiento_reparto(
         cto_fomag: UploadFile | None = File(None),
         recibidos: UploadFile | None = File(None),
         pendientes: UploadFile | None = File(None),
-        valorizado_puntos: UploadFile | None = File(None),):
+        valorizado_puntos: UploadFile | None = File(None),
+        dias_a: int = Form(30),
+        dias_m: int = Form(30),
+        dias_b: int = Form(30),):
 
     faltantes = [n for n, f in {"consumo": consumo, "cedi": cedi, "proyeccion": proyeccion,
                                 "transito": transito, "maestro": maestro, 'cto_fomag': cto_fomag}.items()
@@ -70,7 +73,7 @@ def abastecimiento_reparto(
         motor.generar_abastecimiento(df_consumo, stock_cedi, pedidos,
                                               codigos_fomag, trans, info, buffer, mol_map, df_cedi, comerciales,
                                               rec, unidades=unidades, pendientes=pend, stock_puntos=stk,
-                                              dias_guarda=dias_guarda)
+                                              dias_guarda=dias_guarda, dias_rotacion={'A': dias_a, 'M': dias_m, 'B': dias_b})
         buffer.seek(0)
     except Exception as e:
         return JSONResponse({"error": "No se pudo generar el reparto. Revisa que los archivos sean el Consumo, "

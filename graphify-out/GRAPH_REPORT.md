@@ -1,17 +1,17 @@
-# Graph Report - Motor_BI  (2026-12-02)
+# Graph Report - Motor_BI  (2026-12-03)
 
 ## Corpus Check
-- 36 files · ~21,980 words
+- 36 files · ~22,108 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 2 file(s) not represented in the graph (top: (none) 1, .css 1)
 
 ## Summary
-- 313 nodes · 718 edges · 10 communities
+- 313 nodes · 720 edges · 10 communities
 - Extraction: 94% EXTRACTED · 6% INFERRED · 0% AMBIGUOUS · INFERRED: 40 edges (avg confidence: 0.89)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `ba41bb84`
+- Built from commit: `6565e5a2`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -29,8 +29,8 @@
 
 ## God Nodes (most connected - your core abstractions)
 1. `ProyeccionProcessor` - 39 edges
-2. `abastecimiento_reparto()` - 20 edges
-3. `generar_abastecimiento()` - 19 edges
+2. `generar_abastecimiento()` - 20 edges
+3. `abastecimiento_reparto()` - 20 edges
 4. `generar_mejor_opcion()` - 11 edges
 5. `mejor_opcion_generar()` - 11 edges
 6. `generar()` - 11 edges
@@ -113,13 +113,13 @@ Nodes (3): compras_pagina(), home(), inventarios_pagina()
 _Questions this graph is uniquely positioned to answer:_
 
 - **Why does `ProyeccionProcessor` connect `ProyeccionProcessor` to `abastecimiento/motor.py`, `proyeccion/rutas.py`, `motor.py`, `exportar.py`?**
-  _High betweenness centrality (0.184) - this node is a cross-community bridge._
+  _High betweenness centrality (0.182) - this node is a cross-community bridge._
 - **Are the 4 inferred relationships involving `ProyeccionProcessor` (e.g. with `rotacion_por_punto()` and `calcular_mejor_opcion()`) actually correct?**
   _`ProyeccionProcessor` has 4 INFERRED edges - model-reasoned connections that need verification._
 - **What connects `pandas 3.0.3`, `streamlit 1.60.0`, `GET /abastecimiento/consumo` to the rest of the system?**
   _10 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `abastecimiento/motor.py` be split into smaller, more focused modules?**
-  _Cohesion score 0.09936575052854123 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.10042283298097252 - nodes in this community are weakly interconnected._
 - **Why does `abastecimiento_reparto()` connect `API Web y Consultas BD` to `abastecimiento/motor.py`?**
   _High betweenness centrality (0.023) - this node is a cross-community bridge._
 - **Should `ProyeccionProcessor` be split into smaller, more focused modules?**
