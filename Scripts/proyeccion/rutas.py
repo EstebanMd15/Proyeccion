@@ -5,7 +5,7 @@ from fastapi import APIRouter, Request, File, UploadFile, Form
 from datetime import date
 
 from fastapi.responses import JSONResponse
-from Scripts.proyeccion.carga import cargar_datos
+from Scripts.proyeccion.carga import cargar_datos, cargar_codigos_fomag
 from Scripts.proyeccion.exportar import exportar_excel
 from Scripts.proyeccion.motor import ProyeccionProcessor
 from Scripts.comun.plantillas import templates
@@ -27,6 +27,7 @@ def generar(request: Request,
         moleculas: UploadFile | None = File(None),
         pend_disp: UploadFile | None = File(None),
         pend_com: UploadFile | None = File(None),
+        cto_fomag: UploadFile | None = File(None),
         cob_disp_a: int = Form(...),
         cob_disp_m: int = Form(...),
         cob_disp_b: int = Form(...),
@@ -49,6 +50,7 @@ def generar(request: Request,
         "Bodega (CEDI)": stock_bodega,
         "Puntos": stock_puntos,
         "Moléculas": moleculas,
+        "Contrato FOMAG": cto_fomag,
     }
     faltantes = [nombre for nombre, f in archivos.items() if f is None or not f.filename]
     if faltantes:
@@ -64,6 +66,7 @@ def generar(request: Request,
             pend_disp.file if pend_disp and pend_disp.filename else None,
             pend_com.file if pend_com and pend_com.filename else None,
         )
+        codigos_fomag = cargar_codigos_fomag(cto_fomag.file, datos[0])
         proc = ProyeccionProcessor(
             *datos,
             cobertura_dias_DISP=cobertura_dias_DISP,
@@ -74,6 +77,7 @@ def generar(request: Request,
             dias_seguridad_REMI=seg_rem,
             umbral_A=umbral_a,
             umbral_M=umbral_m,
+            codigos_fomag=codigos_fomag,
         )
         proc.procesar()
         buffer = io.BytesIO()

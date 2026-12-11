@@ -82,6 +82,9 @@ DESCRIPCIONES_COLUMNAS = {
     'Valorizado Pendientes Total': 'Calculado - Pendientes Total X Ultimo Costo',
     'Cant. a Pedir sin CEDI + Pend Total': 'Calculado - Cantidad a Pedir sin CEDI + pendientes de los dos canales (cada uno redondeado con la rotacion de su canal)',
     'Valorizado Cant sin CEDI + Pend Total': 'Calculado - Cantidad a Pedir sin CEDI + Pend Total x Ultimo Costo',
+    'Cubierto Molecula': 'Calculado - unidades que ya no se compran porque las cubre el sobrante de otro código de la misma molécula',
+    'Cubierto Molecula sin CEDI': 'Calculado - igual que Cubierto Molecula, con el stock de la hoja REST CEDI',
+    'Cubierto Molecula sin PUNTOS': 'Calculado - igual que Cubierto Molecula, con el stock de la hoja REST PUNTOS',
 }
 
 def _descripcion_columna(col):
@@ -174,7 +177,7 @@ def construir_hojas(processor):
                 'Rotacion_NEPS_Evento', 'Rotacion_NEPS_Capita', 'Demanda_Disp_Mensual',
                 'Demanda_Rem_Mensual','Demanda_Mensual','Demanda_Diaria',
                 'Necesidad_Disp','Necesidad_Rem','Necesidad_Mensual','Valorizado Promedio Sin Rest Inv','Valorizado Ult Costo Sin Rest Inv', 'Stock_Bodega_Principal',
-                'Stock_Puntos_Dispensacion','Stock_Total','Sobrantes Disp','Sobrantes Remi','Total Sobrantes','Cantidad a Pedir','Estado','Comentario',
+                'Stock_Puntos_Dispensacion','Stock_Total','Sobrantes Disp','Sobrantes Remi','Total Sobrantes','Cubierto Molecula','Cantidad a Pedir','Estado','Comentario',
                 'Valorizado Promedio','Valorizado Ult Costo', *_cols_pendientes(), 'Pedir_NEPS_Capita', 'Pedir_NEPS_Evento','Pedir_FOMAG_Evento',
                 'Pedir_Dispensacion_Total','Pedir_Remisiones']
     hojas['Todo'] = (df[[c for c in colsTodo if c in df.columns]]
@@ -189,7 +192,7 @@ def construir_hojas(processor):
                 'Rotacion_NEPS_Evento', 'Rotacion_NEPS_Capita','Demanda_Disp_Mensual',
                 'Demanda_Rem_Mensual','Demanda_Mensual','Demanda_Diaria',
                 'Necesidad_Disp','Necesidad_Rem','Necesidad_Mensual','Valorizado Promedio Sin Rest Inv','Valorizado Ult Costo Sin Rest Inv', 'Stock_Bodega_Principal',
-                'Stock_Puntos_Dispensacion','Stock_Total','Sobrantes Disp sin CEDI','Sobrantes Remi sin CEDI','Total Sobrantes sin CEDI','Cantidad a Pedir sin CEDI','Estado','Comentario',
+                'Stock_Puntos_Dispensacion','Stock_Total','Sobrantes Disp sin CEDI','Sobrantes Remi sin CEDI','Total Sobrantes sin CEDI','Cubierto Molecula sin CEDI','Cantidad a Pedir sin CEDI','Estado','Comentario',
                 'Valorizado Promedio sin CEDI','Valorizado Ult Costo sin CEDI', *_cols_pendientes(' sin CEDI'),'Cant. a Pedir sin CEDI + Pend Total','Valorizado Cant sin CEDI + Pend Total',
                 'Pedir_NEPS_Capita sin CEDI', 'Pedir_NEPS_Evento sin CEDI','Pedir_FOMAG_Evento sin CEDI',
                 'Pedir Dispensacion Total sin CEDI','Pedir Remisiones sin CEDI']
@@ -209,7 +212,7 @@ def construir_hojas(processor):
                 'Rotacion_NEPS_Evento', 'Rotacion_NEPS_Capita', 'Demanda_Disp_Mensual',
                 'Demanda_Rem_Mensual','Demanda_Mensual','Demanda_Diaria',
                 'Necesidad_Disp','Necesidad_Rem','Necesidad_Mensual','Valorizado Promedio Sin Rest Inv','Valorizado Ult Costo Sin Rest Inv', 'Stock_Bodega_Principal',
-                'Stock_Puntos_Dispensacion','Stock_Total','Sobrantes Disp sin PUNTOS','Sobrantes Remi sin PUNTOS','Total Sobrantes sin PUNTOS','Cantidad a Pedir sin PUNTOS','Estado','Comentario',
+                'Stock_Puntos_Dispensacion','Stock_Total','Sobrantes Disp sin PUNTOS','Sobrantes Remi sin PUNTOS','Total Sobrantes sin PUNTOS','Cubierto Molecula sin PUNTOS','Cantidad a Pedir sin PUNTOS','Estado','Comentario',
                 'Valorizado Promedio sin PUNTOS','Valorizado Ult Costo sin PUNTOS', *_cols_pendientes(' sin PUNTOS'), 'Pedir_NEPS_Capita sin PUNTOS', 'Pedir_NEPS_Evento sin PUNTOS','Pedir_FOMAG_Evento sin PUNTOS',
                 'Pedir Dispensacion Total sin PUNTOS','Pedir Remisiones sin PUNTOS']
     hojas['Todo REST PUNTOS'] = (df[[c for c in colsTodoSinPuntos if c in df.columns]]

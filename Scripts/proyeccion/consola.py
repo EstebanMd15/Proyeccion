@@ -1,17 +1,19 @@
-from Scripts.proyeccion.carga import cargar_datos
+from Scripts.proyeccion.carga import cargar_datos, cargar_codigos_fomag
 from Scripts.proyeccion.exportar import exportar_excel
 from Scripts.proyeccion.motor import ProyeccionProcessor
 from Scripts.proyeccion.config import RUTA_DISPENSACION, RUTA_MAESTRO, RUTA_MOLECULAS, RUTA_PENDIENTES_DISP, \
-    RUTA_PENDIENTES_REM, RUTA_REMISIONES, RUTA_STOCK_BODEGA, RUTA_STOCK_PUNTOS
+    RUTA_PENDIENTES_REM, RUTA_REMISIONES, RUTA_STOCK_BODEGA, RUTA_STOCK_PUNTOS, RUTA_CTO_FOMAG
+
 
 
 def main():
     datos = cargar_datos(RUTA_MAESTRO, RUTA_DISPENSACION, RUTA_REMISIONES, RUTA_STOCK_BODEGA,
                          RUTA_STOCK_PUNTOS, RUTA_MOLECULAS, RUTA_PENDIENTES_DISP, RUTA_PENDIENTES_REM)
 
-    processor = ProyeccionProcessor(*datos)
-    processor.procesar()
+    codigos_fomag = cargar_codigos_fomag(RUTA_CTO_FOMAG, datos[0])
+    processor = ProyeccionProcessor(*datos, codigos_fomag=codigos_fomag)
 
+    processor.procesar()
 
     processor.auditoria_integridad()
     processor.imprimir_resumen_contratos()

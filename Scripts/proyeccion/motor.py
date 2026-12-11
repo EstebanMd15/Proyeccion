@@ -30,7 +30,7 @@ class ProyeccionProcessor:
 
     def __init__(self, maestro, consumo_dispensacion, consumo_remisiones, stock_bodega, stock_puntos, molecula_compra, pendientes_disp=None, pendientes_rem=None,
                  criterio_rotacion=None, cobertura_dias_DISP = None, lead_time_dias_DISP = None, dias_seguridad_DISP = None,
-                 cobertura_dias_REMI = None, lead_time_dias_REMI = None, dias_seguridad_REMI = None, umbral_A=None, umbral_M=None):
+                 cobertura_dias_REMI = None, lead_time_dias_REMI = None, dias_seguridad_REMI = None, umbral_A=None, umbral_M=None, codigos_fomag=None):
         self.maestro = maestro
         self.consumo_dispensacion = consumo_dispensacion
         self.consumo_remisiones = consumo_remisiones
@@ -43,6 +43,7 @@ class ProyeccionProcessor:
                                else pd.DataFrame(columns=['Codigo', 'Pendientes_Comercial']))
         self.consumo_consolidado = None
         self.maestro_consumo = None
+        self.codigos_fomag = codigos_fomag
 
         self.criterio_rotacion = criterio_rotacion or getattr(config, 'CRITERIO_ROTACION', 'volumen')
         self.cobertura_dias_DISP = cobertura_dias_DISP if cobertura_dias_DISP is not None else getattr(config, 'COBERTURA_DIAS_DISP', {'A': 30, 'M': 30, 'B': 30})
@@ -551,7 +552,7 @@ class ProyeccionProcessor:
 
         # Se entregan de a una, empezando por las fracciones mas grandes
         orden = np.argsort(-(exacto - piso).to_numpy(), axis=1, kind='stable')
-        salida = piso.to_numpy()
+        salida = piso.to_numpy().copy()
         filas = np.arange(len(salida))
         for j in range(pesos.shape[1]):
             recibe = sobrante > j
@@ -763,6 +764,97 @@ class ProyeccionProcessor:
 
         self.pedido_molecula = mol
 
+    @staticmethod
+    def _repartir_por_molecula(mol, total, pesos):
+        """Reparte el entero 'Total' de cada molécula (viene repetido en todas sus filas)
+        entre sus códigos, en proporfcion a 'pesos'. Suma exacto (mayores residuos)"""
+        total = np.floor(total + 1e-9)
+        suma = pesos.groupby(mol).transform('sum')
+        exacto = (pesos / suma.where(suma > 0)).fillna(0) * total
+        piso = np.floor(exacto + 1e-9)
+        falta = (total - piso.groupby(mol).transform('sum')).where(suma > 0, 0).round()
+        orden = (exacto - piso).groupby(mol).rank(method='first', ascending=False)
+        return (piso + ((orden <= falta) & (pesos > 0))).astype('int64')
+
+    def cubrir_con_molecula(self):
+        """El sobrante de un codigo cubre lo que piden los otros codigos de su misma
+           molecula; solo se compra lo que siga faltando. Va ANTES del redondeo.
+             - Cada codigo cubre primero SUS pendientes y presta lo que le quede.
+             - Dispensacion se cubre con sobrante de puntos o de bodega; Remisiones solo de bodega.
+             - El Pedir_FOMAG_Evento de un codigo del contrato FOMAG solo lo cubre el
+                sobrante de otro codigo del contrato (paso 1). Lo demas se cubre con el
+                sobrante que quede de cualquier codigo (paso 2), en proporcion a lo que pide cada uno.
+             Deja 'Cubierto Molecula' (+ ' sin CEDI' / ' sin PUNTOS'): unidades que ya no se compran.
+        """
+        if not self.codigos_fomag:
+            raise ValueError("Falta el archivo del Contrato FOMAG (o el contrato vigente no tiene códigos)")
+        df= self. maestro_consumo
+        mol = df['Codigo_Molecula']
+        con_mol = mol != '0'
+        es_cto = df['Codigo'].astype(str).str.strip().isin(self.codigos_fomag)
+        cero = pd.Series(0, index=df.index)
+
+        def suma_mol(serie):
+            return serie.where(con_mol, 0).groupby(mol).transform('sum')
+
+        def cubrir(d, r, bolsa_pts, bolsa_bod):
+            d, r = d.where(con_mol, 0), r.where(con_mol, 0)
+            # Puntos: solo dispensación
+            c_pts = self._repartir_por_molecula(mol, np.minimum(bolsa_pts, suma_mol(d)), d)
+            # Bodega: lo que falte de dispensación + remisiones
+            pide = d- c_pts + r
+            c_bod = self._repartir_por_molecula(mol, np.minimum(bolsa_bod, suma_mol(pide)), pide)
+            c_bod_d = np.maximum(np.floor(c_bod * (d - c_pts) / pide.where(pide > 0) + 1e-9).fillna(0),
+                                 c_bod - r).astype('int64')
+            return c_pts + c_bod_d, c_bod - c_bod_d, suma_mol(c_pts), suma_mol(c_bod)
+
+        cols_disp = [c for c in self.SEGMENTOS_CONTRATO
+                     if c in self.COLS_CONSUMO_DISPENSACION and c in df.columns]
+        pesos = df[cols_disp].clip(lower=0).astype(float)
+        pesos.loc[es_cto, 'Consumo_FOMAG_Evento'] = 0  # el FOMAG del contrato se maneja aparte
+
+        puntos = df['Stock_Total'] - df['Stock_Bodega_Principal']
+        escenarios = [  # (sufijo, col dispensacion, col remisiones, sobrante puntos, sobrante bodega)
+            ('', 'Pedir_Dispensacion_Total', 'Pedir_Remisiones',
+             (puntos - df['Necesidad_Disp']).clip(lower=0),
+             (df['Bodega_Disponible_Comercial'] - df['Necesidad_Rem']).clip(lower=0)),
+            (' sin CEDI', 'Pedir Dispensacion Total sin CEDI', 'Pedir Remisiones sin CEDI',
+             cero, (df['Stock_Bodega_Principal'] - df['Necesidad_Mensual']).clip(lower=0)),
+            (' sin PUNTOS', 'Pedir Dispensacion Total sin PUNTOS', 'Pedir Remisiones sin PUNTOS',
+             cero, (puntos - df['Necesidad_Mensual']).clip(lower=0)),
+        ]
+        for suf, dcol, rcol, sob_pts, sob_bod in escenarios:
+            fcol = 'Pedir_FOMAG_Evento' + suf
+
+            # Sobrante en unidades enteras; primero cubre los pendientes del mismo codigo
+            # (Disp: puntos y luego bodega; Comercial: solo bodega), igual que el bolson
+            sob_pts, sob_bod = np.floor(sob_pts + 1e-9), np.floor(sob_bod + 1e-9)
+            pend_pts = np.minimum(df['Pendientes_Dispensacion'], sob_pts)
+            pend_bod = np.minimum(df['Pendientes_Dispensacion'] - pend_pts, sob_bod)
+            pend_bod = pend_bod + np.minimum(df['Pendientes_Comercial'], sob_bod - pend_bod)
+            sob_pts, sob_bod = sob_pts - pend_pts, sob_bod - pend_bod
+
+            fomag = df[fcol].where(es_cto, 0)
+            # Paso 1: FOMAG del contrato <- solo sobrante de codigos del contrato
+            cubre_f, _, usado_pts, usado_bod = cubrir(fomag, cero, suma_mol(sob_pts.where(es_cto, 0)),
+                                                      suma_mol(sob_bod.where(es_cto, 0)))
+            # Paso 2: lo demas <- lo que quede del sobrante de toda la molecula
+            cubre_d, cubre_r, _, _ = cubrir(df[dcol] - fomag, df[rcol],
+                                            suma_mol(sob_pts) - usado_pts, suma_mol(sob_bod) - usado_bod)
+
+            df['Cubierto Molecula' + suf] = cubre_f + cubre_d + cubre_r
+            df[dcol] = df[dcol] - cubre_f - cubre_d
+            df[rcol] = df[rcol] - cubre_r
+
+            # Repartir otra vez la dispensacion entre contratos; el FOMAG del contrato queda fijo
+            fomag_queda = fomag - cubre_f
+            partes = self._prorratear_entero(df[dcol] - fomag_queda, pesos)
+            for col in cols_disp:
+                df[self.SEGMENTOS_CONTRATO[col] + suf] = partes[col]
+            df[fcol] = df[fcol] + fomag_queda
+            df['Cantidad a Pedir' + suf] = df[dcol] + df[rcol]
+
+
     def aplicar_redondeo_empaque(self):
         df = self.maestro_consumo
         cantPas = df['Cantidad Pastillas']
@@ -958,6 +1050,7 @@ class ProyeccionProcessor:
         self.calcular_rotacion()
         self.calcular_rotacion_por_canal()
         self.calcular_pedido()
+        self.cubrir_con_molecula()
         self.aplicar_redondeo_empaque()
         if getattr(self, 'etiqueta_mes_visual', None) is not None:
             self.agregar_consumo_visual(self.consumo_dispensacion_visual, self.consumo_remisiones_visual,

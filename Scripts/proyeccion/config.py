@@ -6,6 +6,7 @@ RUTA_STOCK_PUNTOS = 'Datos/Valorizado_Puntos/Valorizado_Puntos_21-08-2026.xls'
 RUTA_MOLECULAS = 'Datos/Molecula_Compra/Molecula_Compra_14-08-2026.xlsx'
 RUTA_PENDIENTES_DISP = 'Datos/Pendientes Dispensacion/Pendientes Dispensacion 28-09-2026.csv'
 RUTA_PENDIENTES_REM = 'Datos/Pendientes Comercial/Pendientes Comercial 28-09-2026.xls'
+RUTA_CTO_FOMAG = 'Datos/ABASTECIMIENTO/CTO Fomag/CTO FOMAG 20-11-2026.csv'
 
 COBERTURA_DIAS_DISP = {'A': 30, 'M': 30, 'B': 25,}
 LEAD_TIME_DIAS_DISP = 6
