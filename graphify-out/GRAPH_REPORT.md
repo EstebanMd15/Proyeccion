@@ -1,17 +1,17 @@
-# Graph Report - Motor_BI  (2026-12-11)
+# Graph Report - Motor_BI  (2026-12-14)
 
 ## Corpus Check
-- 36 files · ~22,846 words
+- 36 files · ~22,957 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 2 file(s) not represented in the graph (top: (none) 1, .css 1)
 
 ## Summary
-- 321 nodes · 742 edges · 10 communities (9 shown, 1 thin omitted)
+- 321 nodes · 743 edges · 9 communities
 - Extraction: 94% EXTRACTED · 5% INFERRED · 0% AMBIGUOUS · INFERRED: 40 edges (avg confidence: 0.89)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `37d2fbed`
+- Built from commit: `ebe9edb9`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -24,7 +24,6 @@
 - exportar.py
 - Configuracion de Graphify
 - calidad/rutas.py
-- mejor_opcion_pagina
 - menu.py
 
 ## God Nodes (most connected - your core abstractions)
@@ -59,7 +58,7 @@
 - **Generated Excel files feeding the reparto form** — templates_abastecimiento_consumo_descargarconsumoabastecimiento, templates_proyeccion_submit_handler, templates_reparto_archivos_requeridos, templates_reparto_endpoint_abastecimiento_reparto [INFERRED 0.85]
 - **Module navigation from home to Compras and Inventarios sections** — templates_home, templates_compras, templates_inventarios, templates_base_topbar_nav [INFERRED 0.95]
 
-## Communities (10 total, 1 thin omitted)
+## Communities (9 total, 0 thin omitted)
 
 ### Community 0 - "abastecimiento/motor.py"
 Cohesion: 0.08
@@ -70,8 +69,8 @@ Cohesion: 0.07
 Nodes (5): main(), _valorizar_estado(), ProyeccionProcessor, cubrir(), suma_mol()
 
 ### Community 2 - "API Web y Consultas BD"
-Cohesion: 0.10
-Nodes (26): abastecimiento_consumo(), abastecimiento_pagina(), reparto_pagina(), consultar_abastecimiento(), consultar_dispensacion(), consultar_remisiones(), get_engine(), periodos_cargados() (+18 more)
+Cohesion: 0.09
+Nodes (27): abastecimiento_consumo(), abastecimiento_pagina(), reparto_pagina(), consultar_abastecimiento(), consultar_dispensacion(), consultar_remisiones(), get_engine(), periodos_cargados() (+19 more)
 
 ### Community 3 - "Formularios Web y Dependencias"
 Cohesion: 0.06
@@ -104,7 +103,6 @@ Nodes (3): compras_pagina(), home(), inventarios_pagina()
 ## Knowledge Gaps
 - **10 isolated node(s):** `pandas 3.0.3`, `streamlit 1.60.0`, `GET /abastecimiento/consumo`, `seccion template variable`, `GET /rotacion/{tipo}` (+5 more)
   These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 78 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
-- **1 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
@@ -120,7 +118,7 @@ _Questions this graph is uniquely positioned to answer:_
 - **Why does `generar()` connect `API Web y Consultas BD` to `ProyeccionProcessor`, `exportar.py`, `calidad/rutas.py`?**
   _High betweenness centrality (0.024) - this node is a cross-community bridge._
 - **Should `ProyeccionProcessor` be split into smaller, more focused modules?**
-  _Cohesion score 0.07142857142857142 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.07227891156462585 - nodes in this community are weakly interconnected._
 
 ### Low-confidence Hints
 _AMBIGUOUS edges — the extractor was unsure. Verify before acting on these._

@@ -836,11 +836,22 @@ class ProyeccionProcessor:
 
             fomag = df[fcol].where(es_cto, 0)
             # Paso 1: FOMAG del contrato <- solo sobrante de codigos del contrato
-            cubre_f, _, usado_pts, usado_bod = cubrir(fomag, cero, suma_mol(sob_pts.where(es_cto, 0)),
+            cubre_f, _, usado_pts1, usado_bod1 = cubrir(fomag, cero, suma_mol(sob_pts.where(es_cto, 0)),
                                                       suma_mol(sob_bod.where(es_cto, 0)))
-            # Paso 2: lo demas <- lo que quede del sobrante de toda la molecula
-            cubre_d, cubre_r, _, _ = cubrir(df[dcol] - fomag, df[rcol],
-                                            suma_mol(sob_pts) - usado_pts, suma_mol(sob_bod) - usado_bod)
+
+            # Quien presto en el paso 1: solo códigos del contrato, en proporcion a su sobrante
+            presta_pts = self._repartir_por_molecula(mol, usado_pts1, sob_pts.where(es_cto & con_mol, 0))
+            presta_bod = self._repartir_por_molecula(mol, usado_bod1, sob_bod.where(es_cto & con_mol, 0))
+
+
+            cubre_d, cubre_r, usado_pts2, usado_bod2 = cubrir(df[dcol] - fomag, df[rcol], suma_mol(sob_pts) - usado_pts1,
+                                                              suma_mol(sob_bod) - usado_bod1)
+
+            # QQuien prestó en el paso 2: cualquier código, en proporcion a lo que le quedaba
+            presta_pts = presta_pts + self._repartir_por_molecula(mol, usado_pts2, (sob_pts - presta_pts).where(con_mol, 0))
+            presta_bod = presta_bod + self._repartir_por_molecula(mol, usado_bod2, (sob_bod - presta_bod).where(con_mol, 0))
+            df['Homologado Molecula' + suf] = presta_pts + presta_bod
+            """Se deja 'Prestado Molecula' (+ sufijo): unidades de su sobrante que cubrieron a otros códigos."""
 
             df['Cubierto Molecula' + suf] = cubre_f + cubre_d + cubre_r
             df[dcol] = df[dcol] - cubre_f - cubre_d
