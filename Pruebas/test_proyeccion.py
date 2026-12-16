@@ -3,8 +3,8 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from Pruebas.conftest import FOTO, correr_proyeccion
-from Scripts.proyeccion.exportar import construir_hojas
+from Pruebas.conftest import FOTOS, correr_proyeccion, hojas_proyeccion
+from Pruebas.foto import comparar_con_foto
 
 SUFIJOS = ['', ' sin CEDI', ' sin PUNTOS']
 
@@ -63,43 +63,6 @@ def test_consumo_3_meses_cuadra_con_la_fuente(proyeccion, mc):
 # ----------------------------------------------------------- 2. comparacion con la foto
 
 def test_igual_a_la_foto(proyeccion):
-    if not FOTO.exists():
-        pytest.skip('No hay foto: correr  python -m Pruebas.tomar_foto')
-    foto = pd.read_pickle(FOTO)
-    hojas = construir_hojas(proyeccion)
-    hojas.pop('Parametros', None)
-
-    errores = []
-    if list(hojas) != list(foto):
-        errores.append(f'Hojas distintas: ahora {list(hojas)} / foto {list(foto)}')
-    for nombre in foto:
-        if nombre not in hojas:
-            continue
-        a, f = hojas[nombre], foto[nombre]
-        if list(a.columns) != list(f.columns):
-            nuevas = [c for c in a.columns if c not in f.columns]
-            faltan = [c for c in f.columns if c not in a.columns]
-            errores.append(f'{nombre}: columnas distintas. Nuevas: {nuevas} | Faltan: {faltan}'
-                           + ('' if nuevas or faltan else ' | Cambió el orden'))
-            continue
-        # Se compara codigo contra codigo (las hojas se ordenan por cantidad: el orden puede cambiar)
-        # Pedido_Molecula: un mismo Codigo_Molecula puede venir con dos nombres
-        llave = 'Codigo' if 'Codigo' in f.columns else ['Codigo_Molecula', 'Molecula']
-        a, f = a.set_index(llave), f.set_index(llave)
-        nuevos, quitados = a.index.difference(f.index), f.index.difference(a.index)
-        if len(nuevos) or len(quitados):
-            errores.append(f'{nombre}: {len(nuevos)} {llave} nuevos (ej: {list(nuevos[:3])}), '
-                           f'{len(quitados)} ya no estan (ej: {list(quitados[:3])})')
-        comunes = f.index.intersection(a.index)
-        a, f = a.loc[comunes], f.loc[comunes]
-        for col in f.columns:
-            x, y = a[col], f[col]
-            if pd.api.types.is_numeric_dtype(y) and pd.api.types.is_numeric_dtype(x):
-                distintos = ~np.isclose(x.astype(float), y.astype(float), equal_nan=True)
-            else:
-                # vacios (NaN / None / <NA>) cuentan como iguales
-                distintos = x.astype(object).fillna('').astype(str) != y.astype(object).fillna('').astype(str)
-            if distintos.any():
-                ej = [f'{c}: {f.at[c, col]} -> {a.at[c, col]}' for c in comunes[distintos][:3]]
-                errores.append(f'{nombre} / {col}: {int(distintos.sum())} filas distintas. Ej: {ej}')
-    assert not errores, 'Cambió el resultado frente a la foto:\n  ' + '\n  '.join(errores)
+    # Pedido_Molecula: un mismo Codigo_Molecula puede venir con dos nombres
+    comparar_con_foto(hojas_proyeccion(proyeccion), FOTOS['proyeccion'],
+                      {'Pedido_Molecula': ['Codigo_Molecula', 'Molecula'], '*': 'Codigo'})
