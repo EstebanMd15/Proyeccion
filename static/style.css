@@ -251,6 +251,7 @@ td:nth-child(2), td:nth-child(3) {
     padding: 12px 16px;
     border-radius: 8px;
     margin-bottom: 16px;
+    white-space: pre-line; /* Un problema por linea */
 }
 .exito {
     background: rgba(63, 185, 80, 0.12);

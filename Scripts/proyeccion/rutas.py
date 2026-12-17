@@ -5,7 +5,7 @@ from fastapi import APIRouter, Request, File, UploadFile, Form
 from datetime import date
 
 from fastapi.responses import JSONResponse
-from Scripts.proyeccion.carga import cargar_datos, cargar_codigos_fomag
+from Scripts.proyeccion.carga import cargar_datos
 from Scripts.proyeccion.exportar import exportar_excel
 from Scripts.proyeccion.motor import ProyeccionProcessor
 from Scripts.comun.plantillas import templates
@@ -60,13 +60,13 @@ def generar(request: Request,
     cobertura_dias_DISP = {"A": cob_disp_a, "M": cob_disp_m, "B": cob_disp_b}
     cobertura_dias_REM = {"A": cob_rem_a, "M": cob_rem_m, "B": cob_rem_b}
     try:
-        datos = cargar_datos(
+        datos, codigos_fomag = cargar_datos(
             maestro.file, dispensacion.file, remisiones.file, stock_bodega.file,
             stock_puntos.file, moleculas.file,
             pend_disp.file if pend_disp and pend_disp.filename else None,
             pend_com.file if pend_com and pend_com.filename else None,
+            cto_fomag.file
         )
-        codigos_fomag = cargar_codigos_fomag(cto_fomag.file, datos[0])
         proc = ProyeccionProcessor(
             *datos,
             cobertura_dias_DISP=cobertura_dias_DISP,

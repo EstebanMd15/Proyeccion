@@ -8,7 +8,7 @@ import pandas as pd
 import pytest
 from fastapi.testclient import TestClient
 
-from Scripts.proyeccion.carga import cargar_datos, cargar_codigos_fomag
+from Scripts.proyeccion.carga import cargar_datos
 from Scripts.proyeccion.exportar import construir_hojas
 from Scripts.proyeccion.motor import ProyeccionProcessor
 from Scripts.abastecimiento import motor as motor_abastecimiento, entradas
@@ -54,8 +54,8 @@ def _faltan(nombres):
 
 
 def correr_proyeccion(con_contrato=True):
-    datos = cargar_datos(*[_abrir(n) for n in ARCHIVOS])
-    codigos = cargar_codigos_fomag(_abrir(CONTRATO), datos[0]) if con_contrato else None
+    contrato = _abrir(CONTRATO) if con_contrato else None
+    datos, codigos = cargar_datos(*[_abrir(n) for n in ARCHIVOS], contrato)
     proc = ProyeccionProcessor(*datos, codigos_fomag=codigos, **PARAMETROS)
     proc.procesar()
     return proc

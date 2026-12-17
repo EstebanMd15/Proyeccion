@@ -1,35 +1,63 @@
 import pandas as pd
 from Scripts.comun.lectura import leer_con_encabezado, leer_csv_pipe
 from Scripts.comun.maestro import medicamentos_comerciales, codigos_fomag_desde_archivo
+from Scripts.comun.validacion import Revision
 
-def cargar_datos(RUTA_MAESTRO, RUTA_DISPENSACION, RUTA_REMISIONES, RUTA_STOCK_BODEGA,
-                 RUTA_STOCK_PUNTOS, RUTA_MOLECULAS, RUTA_PENDIENTES_DISP=None, RUTA_PENDIENTES_REM=None,):
-    maestro = leer_con_encabezado(RUTA_MAESTRO, 'Codigo')
-    molecula_compra = leer_con_encabezado(RUTA_MOLECULAS, 'Codigo Articulo')
-    consumo_dispensacion = pd.read_excel(RUTA_DISPENSACION)
-    consumo_remisiones = pd.read_excel(RUTA_REMISIONES)
-    stock_bodega = leer_con_encabezado(RUTA_STOCK_BODEGA, 'Codigo Articulo')
-    stock_puntos = leer_con_encabezado(RUTA_STOCK_PUNTOS, 'Codigo Articulo')
+COLS_PEND_DISP = ['Cod. Artículo', 'Cant. Pendiente', 'Npmbre EPS']
+COLS_PEND_REM = ['Código Articulo', 'Pendientes Und']
+COLS_CTO = ['Nro. Contrato', 'Código Articulo', 'Estado Referencia', 'Codigo Padre', 'Código Cum.1']
 
-    cols_pend_disp = ['Cod. Artículo', 'Cant. Pendiente', 'Npmbre EPS']
+def cargar_datos(RUTA_MAESTRO, RUTA_DISPENSACION, RUTA_REMISIONES, RUTA_STOCK_BODEGA, RUTA_STOCK_PUNTOS, RUTA_MOLECULAS,
+                 RUTA_PENDIENTES_DISP=None, RUTA_PENDIENTES_REM=None, RUTA_CTO_FOMAG=None):
+    """Lee y revisa los archivos de la Proyeccion ANTES de calcular. Si alguno no sirve, sale un error con los problemas de todas las casillas.
+    Devuelve (datos para ProyeccionProcessor, codigos del contrato FOMAGo None si no se cargó"""
+    r = Revision()
+    # Lectura Mestro
+    maestro = r.leer('Archivo Maestro', leer_con_encabezado, RUTA_MAESTRO, 'Codigo', columnas=['Codigo', 'Categoria', 'Categoria Medicamento'])
+
+    # Lectura Consumo Dispensacion
+    consumo_dispensacion = r.leer('Consumo Dispensación', pd.read_excel, RUTA_DISPENSACION, columnas=[
+        'PERIODO', 'CODIGO', 'SIGLA_COMERCIAL_CLIENTE', 'TIPO_SERVICIO', 'CONSUMO_TOTAL'])
+
+    # Lectura Consumo Remisiones
+    consumo_remisiones = r.leer('Consumo Remisiones', pd.read_excel, RUTA_REMISIONES, columnas=['PERIODO', 'CODIGO',
+                                                                                               'CONSUMO_TOTAL_GENERAL'])
+    # Lectura Stock Bodega
+    stock_bodega = r.leer('Valorizado Bodega (CEDI)', leer_con_encabezado, RUTA_STOCK_BODEGA, 'Codigo Articulo',
+                          columnas=['Codigo Articulo', 'Unidades', 'Bodega'])
+    r.bodega_cedi('Valorizado Bodega (CEDI)', stock_bodega, es_cedi=True) # Revisión si trae CEDI (debe leer CEDI)
+
+    # Lectura Stock Puntos
+    stock_puntos = r.leer('Valorizado Puntos', leer_con_encabezado, RUTA_STOCK_PUNTOS, 'Codigo Articulo',
+                          columnas=['Codigo Articulo', 'Unidades', 'Bodega'])
+    r.bodega_cedi('Valorizado Puntos', stock_puntos, es_cedi=False) # Revision si trea Puntos (debe leer PUNTOS)
+
+    # Lectura Molecula de Compra
+    molecula_compra = r.leer('Molécula de Compra', leer_con_encabezado, RUTA_MOLECULAS, 'Codigo Articulo',
+                             columnas=['Codigo Articulo', 'Codigo Molecula', 'Descripcion Molecula'])
+
+    # Opcionales: sin archivo quedan vacíos; un archivo sin filas también se acepta
+    # Lectura opcional Pendientes Dispensación
+    pendientes_disp = pd.DataFrame(columns=COLS_PEND_DISP)
     if RUTA_PENDIENTES_DISP is not None:
-        pendientes_disp = leer_csv_pipe(RUTA_PENDIENTES_DISP, 'Cod. Artículo',
-                                        cols=cols_pend_disp)
-    else:
-        pendientes_disp = pd.DataFrame(columns=cols_pend_disp)
+        pendientes_disp = r.leer('Pendientes Dispensación', leer_csv_pipe, RUTA_PENDIENTES_DISP, 'Cod. Artículo',
+                                 columnas=COLS_PEND_DISP, recortar=True, vacio_ok=True)
 
-    cols_pend_rem = ['Código Articulo', 'Pendientes Und']
+    # Lectura opcional Pendientes Remisiones
+    pendientes_rem = pd.DataFrame(columns=COLS_PEND_REM)
     if RUTA_PENDIENTES_REM is not None:
-        pendientes_rem = leer_con_encabezado(RUTA_PENDIENTES_REM, 'Código Articulo')[cols_pend_rem]
-    else:
-        pendientes_rem = pd.DataFrame(columns=cols_pend_rem)
+        pendientes_rem = r.leer('Pendientes Comercial', leer_con_encabezado, RUTA_PENDIENTES_REM, 'Código Articulo',
+                                columnas=COLS_PEND_REM, recortar=True, vacio_ok=True)
 
-    return (maestro, consumo_dispensacion, consumo_remisiones, stock_bodega, stock_puntos,
-            molecula_compra, pendientes_disp, pendientes_rem)
+    # Lectura opcional contrato FOMAG
+    cto = None
+    if RUTA_CTO_FOMAG is not None:
+        cto = r.leer('Contrato Fomag', leer_csv_pipe, RUTA_CTO_FOMAG, 'Código Articulo',
+                     columnas=COLS_CTO, recortar=True)
+    r.terminar()
 
-def cargar_codigos_fomag(RUTA_CTO_FOMAG, maestro):
-    """Codigos del contrato FOMAG vigente (misma regla que Abastecimiento)."""
+    codigos_fomag = (codigos_fomag_desde_archivo(cto, maestro, medicamentos_comerciales(maestro))
+                     if cto is not None else None)
+    datos = (maestro, consumo_dispensacion, consumo_remisiones, stock_bodega, stock_puntos, molecula_compra, pendientes_disp, pendientes_rem)
 
-    cto = leer_csv_pipe(RUTA_CTO_FOMAG, 'Código Articulo', cols=['Nro. Contrato', 'Código Articulo',
-                                                                 'Estado Referencia', 'Codigo Padre', 'Código Cum.1'])
-    return codigos_fomag_desde_archivo(cto, maestro, medicamentos_comerciales(maestro))
+    return datos, codigos_fomag

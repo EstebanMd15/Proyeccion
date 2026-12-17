@@ -10,7 +10,7 @@ def leer_con_encabezado(ruta, col_clave, max_filas=10, **kwargs):
             filas_encabezado = i
             break
     if filas_encabezado is None:
-        raise ValueError(f"No encontre '{col_clave}' en las primeras {max_filas} filas de {ruta}.")
+        raise ValueError(f"no se encontró '{col_clave}' en las primeras {max_filas} filas")
     df = pd.read_excel(ruta, skiprows=filas_encabezado, **kwargs)
 
     if str(df.columns[0]).startswith('Unnamed') and df.iloc[:, 0].isna().all():
@@ -29,7 +29,7 @@ def leer_csv_pipe(ruta, col_clave, cols=None, max_filas=10, encoding='latin-1'):
     fila_encabezado = next((i for i, l in enumerate(lineas)
                             if col_clave in [c.strip() for c in l.split('|')]), None)
     if fila_encabezado is None:
-        raise ValueError(f"No encontre '{col_clave}' en las primeras {max_filas} filas del archivo.")
+        raise ValueError(f"No se encontró '{col_clave}' en las primeras {max_filas} filas del archivo.")
     n_campos = len(lineas[fila_encabezado].split('|'))
 
     df = pd.read_csv(io.StringIO(texto), sep='|', skiprows=fila_encabezado, dtype=str,
