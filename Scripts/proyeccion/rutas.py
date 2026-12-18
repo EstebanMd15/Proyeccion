@@ -11,11 +11,40 @@ from Scripts.proyeccion.motor import ProyeccionProcessor
 from Scripts.comun.plantillas import templates
 from Scripts.comun.respuestas import respuesta_excel, respuesta_excel_df
 from Scripts.comun import db
+from Scripts.comun import consumos as consumos_bd   # 'consumos' ya es la página /consumos
+from Scripts.comun.validacion import Revision
 
 router = APIRouter()
 
 resultados = {}
 MAX_RESULTADOS = 20   # dashboards guardados en memoria; al pasarse se descartan los mas viejos
+
+def _subido(archivo):
+    return archivo is not None and bool(archivo.filename)
+
+
+def _consumos(dispensacion, remisiones, desde, hasta):
+    """Consumo de Dispensacion y Remisiones: el archivo si lo subieron; si no, la base en los meses elegidos."""
+    disp = dispensacion.file if _subido(dispensacion) else None
+    rem = remisiones.file if _subido(remisiones) else None
+    if disp is not None and rem is not None:
+        return disp, rem
+    if not desde or not hasta:
+        raise ValueError('Elige los meses de consumo (Desde y Hasta) o sube los archivos de consumo.')
+    r = Revision()
+    for nombre, fuente, casilla in (('dispensacion', disp, 'Consumo Dispensación'),
+                                    ('remisiones', rem, 'Consumo Remisiones')):
+        if fuente is None:
+            tabla, sin_datos = consumos_bd.consumo(nombre, desde, hasta)
+            if sin_datos:
+                r.errores.append(f"{casilla}: la base no tiene datos de {', '.join(sin_datos)}.")
+            if nombre == 'dispensacion':
+                disp = tabla
+            else:
+                rem = tabla
+    r.terminar()
+    return disp, rem
+
 
 @router.post("/generar")
 def generar(request: Request,
@@ -41,12 +70,12 @@ def generar(request: Request,
         umbral_a: int = Form(...),
         umbral_m: int = Form(...),
         accion: str = Form(...),
+        desde: str | None = Form(None),
+        hasta: str | None = Form(None),
 
 ):
     archivos = {
         "Maestro": maestro,
-        "Dispensación": dispensacion,
-        "Remisiones": remisiones,
         "Bodega (CEDI)": stock_bodega,
         "Puntos": stock_puntos,
         "Moléculas": moleculas,
@@ -60,8 +89,9 @@ def generar(request: Request,
     cobertura_dias_DISP = {"A": cob_disp_a, "M": cob_disp_m, "B": cob_disp_b}
     cobertura_dias_REM = {"A": cob_rem_a, "M": cob_rem_m, "B": cob_rem_b}
     try:
+        disp, rem = _consumos(dispensacion, remisiones, desde, hasta)
         datos, codigos_fomag = cargar_datos(
-            maestro.file, dispensacion.file, remisiones.file, stock_bodega.file,
+            maestro.file, disp, rem, stock_bodega.file,
             stock_puntos.file, moleculas.file,
             pend_disp.file if pend_disp and pend_disp.filename else None,
             pend_com.file if pend_com and pend_com.filename else None,

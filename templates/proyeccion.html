@@ -16,11 +16,11 @@
                 <div class="dropzone"><input type="file" name="maestro" accept=".xls, .xlsx"></div>
             </div>
             <div class="campo">
-                <label>Consumo Dispensación</label>
+                <label>Consumo Dispensación (opcional, en vez de la base)</label>
                 <div class="dropzone"><input type="file" name="dispensacion" accept=".xls, .xlsx"></div>
             </div>
             <div class="campo">
-                <label>Consumo Remisiones</label>
+                <label>Consumo Remisiones (opcional, en vez de la base)</label>
                 <div class="dropzone"><input type="file" name="remisiones" accept=".xls, .xlsx"></div>
             </div>
             <div class="campo">
@@ -48,6 +48,14 @@
                 <div class="dropzone"><input type="file" name="cto_fomag" accept=".csv, .txt"></div>
             </div>
         </div>
+    </div>
+    <div class="card">
+        <h2>Meses de Consumo</h2>
+        <label>Desde</label>
+        <select name="desde" id="desde"></select>
+        <label>Hasta</label>
+        <select name="hasta" id="hasta"></select>
+        <p class="hint" id="hint-meses">Cargando los meses de la base...</p>
     </div>
         <div class="row">
         <div class="card">
@@ -103,12 +111,30 @@
 
     const archivos = {
         maestro: "Maestro",
-        dispensacion: "Dispensación",
-        remisiones: "Remisiones",
         stock_bodega: "Bodega (CEDI)",
         stock_puntos: "Puntos",
         moleculas: "Moléculas",
     };
+    // Meses de consumo: los que tienen Dispensación y Remisiones en la base.
+    // Vienen marcados los últimos 3 meses cerrados; el mes en curso también se puede elegir.
+    fetch("/rotacion/periodos").then(r => r.json()).then(p => {
+        const rem = new Set(p.remisiones.map(m => m.replace("-", "_")));
+        const meses = p.dispensacion.map(m => m.replace("-", "_")).filter(m => rem.has(m)).sort();
+        const n = new Date();
+        const enCurso = n.getFullYear() + "_" + String(n.getMonth() + 1).padStart(2, "0");
+        const cerrados = meses.filter(m => m < enCurso);
+        for (const id of ["desde", "hasta"]) {
+            document.getElementById(id).innerHTML = meses.map(m => `<option value="${m}">${m}</option>`).join("");
+        }
+        document.getElementById("desde").value = cerrados[Math.max(cerrados.length - 3, 0)] || "";
+        document.getElementById("hasta").value = cerrados[cerrados.length - 1] || "";
+        document.getElementById("hint-meses").textContent = meses.length
+            ? `En la base: ${meses[0]} a ${meses[meses.length - 1]}. Si subes un archivo de consumo, se usa el archivo.`
+            : "La base no tiene meses de consumo: sube los archivos.";
+    }).catch(() => {
+        document.getElementById("hint-meses").textContent = "No se pudo consultar la base: sube los archivos de consumo.";
+    });
+
     form.addEventListener("submit", async (e) => {
         const faltantes = [];
         for (const nombre in archivos){

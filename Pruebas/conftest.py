@@ -68,13 +68,13 @@ def hojas_proyeccion(proc):
     return hojas
 
 
-def subir(ruta, archivos, sin=()):
+def subir(ruta, archivos, sin=(), datos=None):
     """Sube los archivos a una pantalla de la app, igual que el navegador.
-    sin = campos que NO se suben. Devuelve la respuesta (el Excel o el mensaje de error)."""
+    sin = campos que NO se suben; datos = los demas campos del formulario. Devuelve la respuesta (el Excel o el mensaje de error)."""
     archivos = {campo: nombre for campo, nombre in archivos.items() if campo not in sin}
     _faltan(archivos.values())
     files = {campo: (nombre, _abrir(nombre)) for campo, nombre in archivos.items()}
-    return TestClient(app).post(ruta, files=files)
+    return TestClient(app).post(ruta, files=files, data=datos)
 
 
 def hojas_del_excel(respuesta, **leer):

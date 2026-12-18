@@ -6,6 +6,10 @@ from Scripts.comun.validacion import Revision
 COLS_PEND_DISP = ['Cod. Artículo', 'Cant. Pendiente', 'Npmbre EPS']
 COLS_PEND_REM = ['Código Articulo', 'Pendientes Und']
 
+def _excel_o_tabla(fuente):
+    """El consumo llega como archivo subido o como tabla ya consultada en la base."""
+    return fuente.copy() if isinstance(fuente, pd.DataFrame) else pd.read_excel(fuente)
+
 def cargar_datos(RUTA_MAESTRO, RUTA_DISPENSACION, RUTA_REMISIONES, RUTA_STOCK_BODEGA, RUTA_STOCK_PUNTOS, RUTA_MOLECULAS,
                  RUTA_PENDIENTES_DISP=None, RUTA_PENDIENTES_REM=None, RUTA_CTO_FOMAG=None):
     """Lee y revisa los archivos de la Proyeccion ANTES de calcular. Si alguno no sirve, sale un error con los problemas de todas las casillas.
@@ -15,11 +19,11 @@ def cargar_datos(RUTA_MAESTRO, RUTA_DISPENSACION, RUTA_REMISIONES, RUTA_STOCK_BO
     maestro = r.leer('Archivo Maestro', leer_con_encabezado, RUTA_MAESTRO, 'Codigo', columnas=['Codigo', 'Categoria', 'Categoria Medicamento'])
 
     # Lectura Consumo Dispensacion
-    consumo_dispensacion = r.leer('Consumo Dispensación', pd.read_excel, RUTA_DISPENSACION, columnas=[
+    consumo_dispensacion = r.leer('Consumo Dispensación', _excel_o_tabla, RUTA_DISPENSACION, columnas=[
         'PERIODO', 'CODIGO', 'SIGLA_COMERCIAL_CLIENTE', 'TIPO_SERVICIO', 'CONSUMO_TOTAL'])
 
     # Lectura Consumo Remisiones
-    consumo_remisiones = r.leer('Consumo Remisiones', pd.read_excel, RUTA_REMISIONES, columnas=['PERIODO', 'CODIGO',
+    consumo_remisiones = r.leer('Consumo Remisiones', _excel_o_tabla, RUTA_REMISIONES, columnas=['PERIODO', 'CODIGO',
                                                                                                'CONSUMO_TOTAL_GENERAL'])
     # Lectura Stock Bodega
     stock_bodega = r.leer('Valorizado Bodega (CEDI)', leer_con_encabezado, RUTA_STOCK_BODEGA, 'Codigo Articulo',
