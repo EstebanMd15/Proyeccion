@@ -95,8 +95,9 @@ def abastecimiento_reparto(
             r.solo_recibidos('Traslados Recibidos', df_rec)
 
         if pendientes is not None and pendientes.filename:
+            # la Dirección es texto libre: si trae un |, ahí se unen los pedazos
             df_pend = r.leer('Pendientes Dispensación', leer_csv_pipe, pendientes.file, 'Cod. Artículo',
-                             columnas=COLS_PENDIENTES, recortar=True, vacio_ok=True)
+                             col_texto='Dirección', columnas=COLS_PENDIENTES, recortar=True, vacio_ok=True)
         if valorizado_puntos is not None and valorizado_puntos.filename:
             df_puntos = r.leer('Valorizado Puntos', leer_con_encabezado, valorizado_puntos.file, 'Codigo Articulo',
                                columnas=COLS_PUNTOS)

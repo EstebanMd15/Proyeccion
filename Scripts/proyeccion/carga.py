@@ -43,8 +43,9 @@ def cargar_datos(RUTA_MAESTRO, RUTA_DISPENSACION, RUTA_REMISIONES, RUTA_STOCK_BO
     # Lectura opcional Pendientes Dispensación
     pendientes_disp = pd.DataFrame(columns=COLS_PEND_DISP)
     if RUTA_PENDIENTES_DISP is not None:
+        # la Dirección es texto libre: si trae un |, ahí se unen los pedazos
         pendientes_disp = r.leer('Pendientes Dispensación', leer_csv_pipe, RUTA_PENDIENTES_DISP, 'Cod. Artículo',
-                                 columnas=COLS_PEND_DISP, recortar=True, vacio_ok=True)
+                                 col_texto='Dirección', columnas=COLS_PEND_DISP, recortar=True, vacio_ok=True)
 
     # Lectura opcional Pendientes Remisiones
     pendientes_rem = pd.DataFrame(columns=COLS_PEND_REM)
