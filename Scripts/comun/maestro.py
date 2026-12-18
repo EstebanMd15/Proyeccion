@@ -6,6 +6,8 @@ def _cum_y_expediente(seire):
     partes = seire.astype(str).str.strip().str.replace(' ','').str.extract(r'^0*(\d+)-0*(\d+)$')
     return partes[0] + '-' + partes[1], partes[0]
 
+COLS_CTO_FOMAG = ['Nro. Contrato', 'Código Articulo', 'Estado Referencia', 'Codigo Padre', 'Código Cum.1']
+
 def medicamentos_comerciales(maestro, col_codigo='Codigo', col_categoria_M='Categoria Medicamento',
                              col_categoria='Categoria'):
     cod = maestro[col_codigo].astype(str).str.strip().str.replace(r'\.0$', '', regex=True)

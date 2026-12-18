@@ -38,7 +38,7 @@ def _codigos_opciones(mo, filas=None):
 
 def test_sin_contrato_fomag_da_error():
     r = subir('/compras/mejor-opcion', MEJOR_OPCION, sin=['cto_fomag'])
-    assert r.status_code == 400 and 'cto_fomag' in r.json()['error'], r.text
+    assert r.status_code == 400 and 'Contrato Fomag' in r.json()['error'], r.text
 
 
 @pytest.mark.parametrize('esc', ESCENARIOS)

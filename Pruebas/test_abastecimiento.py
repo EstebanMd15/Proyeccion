@@ -21,7 +21,7 @@ def _bodegas(glob):
 
 def test_sin_contrato_fomag_da_error():
     r = subir('/abastecimiento/reparto', REPARTO, sin=['cto_fomag'])
-    assert r.status_code == 400 and 'cto_fomag' in r.json()['error'], r.text
+    assert r.status_code == 400 and 'Contrato FOMAG' in r.json()['error'], r.text
 
 
 def test_global_tiene_todas_las_bodegas_de_config(abastecimiento):

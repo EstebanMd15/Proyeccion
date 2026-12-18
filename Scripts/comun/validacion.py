@@ -1,12 +1,16 @@
 """Revision de los archivos ANTES de calcular.
 Junta los problemas de todas las casillas y los muestra de una sola vez, con el nombre de la casilla,
 para que el usuario corrija todo antes de volver a generar"""
+import re
 
 def _explicar(error):
     """Mensaje entendible para los errores de lectura más comúnes"""
     texto = str(error)
     if 'format cannot be determined' in texto or 'Unsupported format' in texto:
         return 'No es un archivo de Excel'
+    hoja = re.search(r"Worksheet named '(.+)' not found", texto)
+    if hoja:
+        return f"no trae la hoja '{hoja.group(1)}'"
     return texto
 
 class Revision:
@@ -48,6 +52,16 @@ class Revision:
         if not es_cedi and cedi.all():
             self.errores.append(f'{casilla}: solo trae la bodega del CEDI. '
                                 '¿Subiste el Valorizado CEDI?')
+
+    def solo_recibidos(self, casilla, df, col_estado='Recibido'):
+        """La casilla de traslados Recibidos no puede traer solo traslados 'No Recibidos' (seria el archivo de transito)."""
+        if df is None or col_estado not in df.columns:
+            return
+        estado = df[col_estado].dropna().astype(str).str.strip().str.upper()
+        estado = estado[estado != '']   # Sin la fila del total, que viene vacía
+
+        if not estado.empty and estado.eq('NO RECIBIDO').all():
+            self.errores.append(f'{casilla}: solo trae traslados No Recibido. ¿Subiste los Traslados en Tránsito?')
 
     def terminar(self):
         """Si hubo problemas, un solo error para todos"""

@@ -1,11 +1,10 @@
 import pandas as pd
 from Scripts.comun.lectura import leer_con_encabezado, leer_csv_pipe
-from Scripts.comun.maestro import medicamentos_comerciales, codigos_fomag_desde_archivo
+from Scripts.comun.maestro import medicamentos_comerciales, codigos_fomag_desde_archivo, COLS_CTO_FOMAG
 from Scripts.comun.validacion import Revision
 
 COLS_PEND_DISP = ['Cod. Artículo', 'Cant. Pendiente', 'Npmbre EPS']
 COLS_PEND_REM = ['Código Articulo', 'Pendientes Und']
-COLS_CTO = ['Nro. Contrato', 'Código Articulo', 'Estado Referencia', 'Codigo Padre', 'Código Cum.1']
 
 def cargar_datos(RUTA_MAESTRO, RUTA_DISPENSACION, RUTA_REMISIONES, RUTA_STOCK_BODEGA, RUTA_STOCK_PUNTOS, RUTA_MOLECULAS,
                  RUTA_PENDIENTES_DISP=None, RUTA_PENDIENTES_REM=None, RUTA_CTO_FOMAG=None):
@@ -53,7 +52,7 @@ def cargar_datos(RUTA_MAESTRO, RUTA_DISPENSACION, RUTA_REMISIONES, RUTA_STOCK_BO
     cto = None
     if RUTA_CTO_FOMAG is not None:
         cto = r.leer('Contrato Fomag', leer_csv_pipe, RUTA_CTO_FOMAG, 'Código Articulo',
-                     columnas=COLS_CTO, recortar=True)
+                     columnas=COLS_CTO_FOMAG, recortar=True)
     r.terminar()
 
     codigos_fomag = (codigos_fomag_desde_archivo(cto, maestro, medicamentos_comerciales(maestro))
