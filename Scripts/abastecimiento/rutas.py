@@ -11,6 +11,7 @@ from Scripts.comun.maestro import medicamentos_comerciales, codigos_fomag_desde_
 from Scripts.abastecimiento import motor, entradas
 from Scripts.comun.plantillas import templates
 from Scripts.comun import db
+from Scripts.comun import consumos as consumos_bd
 from Scripts.comun.validacion import Revision
 
 router = APIRouter()
@@ -40,22 +41,35 @@ def abastecimiento_reparto(
         valorizado_puntos: UploadFile | None = File(None),
         dias_a: int = Form(30),
         dias_m: int = Form(30),
-        dias_b: int = Form(30),):
+        dias_b: int = Form(30),
+        desde: str | None = Form(None),
+        hasta: str | None = Form(None),):
 
-    casillas = {'Archivo Maestro': maestro, 'Consumo Abastecimiento': consumo, 'Traslados en Transito': transito,
+    casillas = {'Archivo Maestro': maestro, 'Traslados en Transito': transito,
                 'Valorizado CEDI con Lotes': cedi, 'Excel Proyección': proyeccion, 'Contrato FOMAG': cto_fomag}
 
     faltantes = [n for n, f in casillas.items() if f is None or not f.filename]
 
     if faltantes:
         return JSONResponse({"error": "Faltan archivos: " + ", ".join(faltantes)}, status_code=400)
+
+    con_archivo = consumo is not None and bool(consumo.filename)
+    if not con_archivo:
+        if not desde or not hasta:
+            return JSONResponse({"error": "Elige los meses de consumo (Desde y Hasta) o sube el Consumo Abastecimiento."},
+                                status_code=400)
+        if len(consumos_bd.meses_entre(desde, hasta)) < 3:
+            return JSONResponse({"error": "El Reparto necesita al menos 3 meses de consumo: revisa Desde y Hasta."},
+                                status_code=400)
     try:
         r = Revision()
 
         # Lectura Maestro
         df_maestro = r.leer('Archivo Maestro', leer_con_encabezado, maestro.file, 'Codigo', columnas=COLS_MAESTRO)
-        # Lectura Consumo
-        df_consumo = r.leer('Consumo Abastecimiento', pd.read_excel, consumo.file, columnas=COLS_CONSUMO)
+        # Lectura Consumo: el archivo si lo subieron; si no, la base (después de revisar los demás archivos)
+        df_consumo = None
+        if con_archivo:
+            df_consumo = r.leer('Consumo Abastecimiento', pd.read_excel, consumo.file, columnas=COLS_CONSUMO)
         #Lectura Transito
         df_transito = r.leer('Traslados en Transito', leer_con_encabezado, transito.file, 'Codigo',
                              columnas=COLS_TRASLADOS, vacio_ok=True)
@@ -88,6 +102,12 @@ def abastecimiento_reparto(
                                columnas=COLS_PUNTOS)
             r.bodega_cedi('Valorizado Puntos', df_puntos, es_cedi=False)
         r.terminar()
+
+        if df_consumo is None:   # no subieron el archivo: la base en los meses elegidos
+            df_consumo, sin_datos = consumos_bd.consumo('abastecimiento', desde, hasta)
+            if sin_datos:
+                r.errores.append(f"Consumo Abastecimiento: la base no tiene datos de {', '.join(sin_datos)}.")
+            r.terminar()
 
         dias_guarda = entradas.dias_guarda_desde_proyeccion(df_param)
         comerciales = medicamentos_comerciales(df_maestro)

@@ -3,7 +3,7 @@ Correr desde la raiz del proyecto:  python -m pytest Pruebas"""
 import pandas as pd
 import pytest
 
-from Pruebas.conftest import ARCHIVOS, CONTRATO, DATOS, _abrir, _faltan, subir
+from Pruebas.conftest import ARCHIVOS, CONTRATO, DATOS, REPARTO, _abrir, _faltan, subir
 from Scripts.proyeccion.carga import cargar_datos
 from Scripts.comun import consumos
 
@@ -21,7 +21,8 @@ def base(monkeypatch, tmp_path):
         return pd.DataFrame({'PERIODO': [desde] * filas, 'CODIGO': ['M00001'] * filas, 'CONSUMO_TOTAL': [10] * filas})
 
     monkeypatch.setattr(consumos, 'CARPETA', tmp_path)
-    monkeypatch.setattr(consumos, 'CONSULTAS', {'dispensacion': consultar, 'remisiones': consultar})
+    monkeypatch.setattr(consumos, 'CONSULTAS', {'dispensacion': consultar, 'remisiones': consultar,
+                                                'abastecimiento': consultar})
     return consultados
 
 
@@ -79,3 +80,21 @@ def test_carga_igual_con_la_tabla_de_la_base_que_con_el_archivo():
     con_tabla, _ = cargar_datos(_abrir(ARCHIVOS[0]), *tablas, *[_abrir(n) for n in ARCHIVOS[3:]], _abrir(CONTRATO))
     for i in (1, 2):
         pd.testing.assert_frame_equal(con_archivo[i], con_tabla[i])
+
+
+# Pantalla del Reparto: sin el archivo de Consumo Abastecimiento toma la base
+def test_reparto_avisa_los_meses_que_no_estan_en_la_base(base):
+    r = subir('/abastecimiento/reparto', REPARTO, sin=('consumo',), datos={'desde': '2026_06', 'hasta': '2026_09'})
+    assert r.status_code == 400, r.text[:300]
+    assert 'Consumo Abastecimiento: la base no tiene datos de 2026_06, 2026_07.' in r.json()['error']
+
+
+def test_reparto_sin_meses_ni_archivo_da_error(base):
+    r = subir('/abastecimiento/reparto', REPARTO, sin=('consumo',))
+    assert r.status_code == 400 and 'Elige los meses de consumo' in r.json()['error'], r.text[:300]
+
+
+def test_reparto_pide_al_menos_3_meses(base):
+    r = subir('/abastecimiento/reparto', REPARTO, sin=('consumo',), datos={'desde': '2026_10', 'hasta': '2026_11'})
+    assert r.status_code == 400 and 'al menos 3 meses' in r.json()['error'], r.text[:300]
+    assert base == [], 'no debió consultar la base'

@@ -9,7 +9,8 @@ import pandas as pd
 from Scripts.comun import db
 
 CARPETA = Path('Datos/CACHE_CONSUMOS')   # Datos/ no se versiona
-CONSULTAS = {'dispensacion': db.consultar_dispensacion, 'remisiones': db.consultar_remisiones}
+CONSULTAS = {'dispensacion': db.consultar_dispensacion, 'remisiones': db.consultar_remisiones,
+             'abastecimiento': db.consultar_abastecimiento}
 
 
 def _mes(texto):
@@ -29,7 +30,7 @@ def se_guarda(mes, hoy=None):
 
 
 def consumo(fuente, desde, hasta, hoy=None):
-    """Consumo de 'dispensacion' o 'remisiones' entre dos meses.
+    """Consumo de 'dispensacion', 'remisiones' o 'abastecimiento' entre dos meses.
     Devuelve (tabla, meses que no tienen datos en la base)."""
     meses = meses_entre(desde, hasta)
     if not meses:
