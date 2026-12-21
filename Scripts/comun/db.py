@@ -50,6 +50,31 @@ FROM DISPENSACION_ACUM WHERE PERIODO BETWEEN :desde AND :hasta
 GROUP BY PERIODO, CODIGO_AUTORIZADO, CODIGO_ARTICULO, CODIGO_BODEGA 
 ORDER BY PERIODO, `CONSUMO TOTAL` DESC;""")
 
+SQL_REAL_DISPENSACION = text("""
+SELECT codigo_articulo AS Codigo, MAX(descripcion) AS Nombre_Reporte,
+CASE WHEN bodega_encabezado LIKE :bodega OR BODEGA_DETALLE LIKE :bodega THEN 'BODEGA PENDIENTES NEPS'
+WHEN TRIM(DOCUMENTO) LIKE :sufijo THEN 'AA' 
+WHEN ESTADO <> 'Activo' THEN 'Anulado'
+ELSE '' END AS Excluida,
+COUNT(*) AS Filas, SUM(cantidad_prescrita) AS Real_Unidades,
+       SUM(unidades) AS Entregado, SUM(costo_total) AS Costo_Total
+FROM DISPENSACION_ACUM
+WHERE periodo = :periodo AND SUBSTRING(fecha_origen_dispensacion, 4, 7) = :mes_fecha
+GROUP BY codigo_articulo, Excluida
+""")
+
+SQL_REAL_DISTRIBUCION = text("""
+SELECT codigo AS Codigo, MAX(descripcion) AS Nombre_Reporte,
+       CASE WHEN estado <> 'A' THEN 'Anulado' ELSE '' END AS Excluida,
+       COUNT(*) AS Filas, SUM(cantidad_pedida_por_el_cliente) AS Real_Unidades,
+       SUM(unidades_remisionadas_al_cliente) AS Entregado, SUM(total_costo) AS Costo_Total
+FROM REMISIONES_ACUM
+WHERE periodo IN (:periodo, :siguiente)
+  AND (LEFT(fecha_y_hora_remision, 7) = :mes_fecha
+       OR ((fecha_y_hora_remision IS NULL OR fecha_y_hora_remision = '') AND periodo = :periodo))
+GROUP BY codigo, Excluida
+""")
+
 def consultar_abastecimiento(desde, hasta):
     return pd.read_sql(SQL_ABASTECIMIENTO,get_engine(), params={'desde': desde, 'hasta': hasta})
 
@@ -67,3 +92,8 @@ def periodos_cargados():
     rem = pd.read_sql(text("SELECT DISTINCT PERIODO FROM REMISIONES_ACUM ORDER BY PERIODO"), eng)["PERIODO"].astype(str).tolist()
     return {"dispensacion": disp, "remisiones": rem}
 
+def consultar_real_dispensacion(params):
+    return pd.read_sql(SQL_REAL_DISPENSACION, get_engine(), params=params)
+
+def consultar_real_distribucion(params):
+    return pd.read_sql(SQL_REAL_DISTRIBUCION, get_engine(), params=params)
