@@ -1,0 +1,94 @@
+{% extends "base.html" %}
+{% block title %}Indicadores · Efectividad de la Proyección{% endblock %}
+{% block nav_ind %}activo{%endblock %}
+{% block content %}
+<h1>Efectividad de la Proyección</h1>
+<div id="error-box" class="error"
+     {% if not error %}style="display: none"{% endif %}>{{ error or "" }}</div>
+
+<form action="/compras/indicadores" method="post" enctype="multipart/form-data">
+    <div class="card">
+        <h2>Proyección del Mes</h2>
+        <div class="campo">
+            <label>Proyección (hoja 'Todo REST CEDI' o 'Todo')</label>
+            <div class="dropzone"><input type="file" name="proyeccion" accept=".xls, .xlsx"></div>
+    </div>
+            <p class="hint">Sube la Proyección con la que se compró para el mes que vas a evaluar.</p>
+        </div>
+        <div class="card">
+            <h2>Mes a Evaluar</h2>
+            <select id="mes" name="mes"></select>
+            <p class="hint" id="hint-mes"></p>
+        </div>
+        <button type="submit">Calcular Indicador</button>
+</form>
+<div class="overlay" id="overlay">
+    <div class="spinner"></div>
+    <p>Calculando el indicador...</p>
+</div>
+
+<script>
+  const form = document.querySelector("form");
+  const errorBox = document.getElementById("error-box");
+  const overlay = document.getElementById("overlay");
+  const selMes = document.getElementById("mes");
+  const MES_ANTERIOR = "{{ mes }}";
+  const NOMBRES = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre",
+                   "Octubre", "Noviembre", "Diciembre"];
+
+  function mostrarError(texto) {
+    errorBox.textContent = texto;
+    errorBox.style.display = "block";
+    errorBox.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  // Meses cerrados que tienen Dispensación y Remisiones en la base; viene marcado el mes anterior.
+  fetch("/rotacion/periodos").then(r => r.json()).then(p => {
+    const rem = new Set(p.remisiones.map(m => m.replace("_", "-")));
+    const meses = p.dispensacion.map(m => m.replace("_", "-"))
+                   .filter(m => rem.has(m) && m <= MES_ANTERIOR).sort().reverse();
+    selMes.innerHTML = meses.map(m => `<option value="${m}">${NOMBRES[+m.slice(5) - 1]} ${m.slice(0, 4)}</option>`)
+                            .join("");
+    selMes.value = meses.includes(MES_ANTERIOR) ? MES_ANTERIOR : (meses[0] || "");
+    document.getElementById("hint-mes").textContent = meses.length
+      ? "El real del mes sale de la base (Dispensación y Remisiones)."
+      : "La base no tiene meses cerrados de Dispensación y Remisiones.";
+  }).catch(() => {
+    document.getElementById("hint-mes").textContent = "No se pudo consultar la base.";
+  });
+
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    errorBox.style.display = "none";
+    if (form.querySelector('input[name="proyeccion"]').files.length === 0) {
+      return mostrarError("Falta la Proyección.");
+    }
+    if (!selMes.value) {
+      return mostrarError("Elige el mes a evaluar.");
+    }
+    overlay.style.display = "flex";
+    try {
+      const resp = await fetch("/compras/indicadores", { method: "POST", body: new FormData(form) });
+      const j = await resp.json().catch(() => ({}));
+      if (!resp.ok) throw new Error(j.error || "Hubo un error al calcular el indicador.");
+      window.location.href = "/indicadores/resultado/" + j.id;
+    } catch (err) {
+      overlay.style.display = "none";
+      mostrarError(err.message);
+    }
+  });
+
+  ["dragover", "drop"].forEach((evento) => {
+    window.addEventListener(evento, (e) => e.preventDefault());
+  });
+  document.querySelectorAll(".dropzone").forEach((zona) => {
+    const input = zona.querySelector("input[type=file]");
+    zona.addEventListener("dragover", () => zona.classList.add("dragover"));
+    zona.addEventListener("dragleave", () => zona.classList.remove("dragover"));
+    zona.addEventListener("drop", (e) => {
+      zona.classList.remove("dragover");
+      input.files = e.dataTransfer.files;
+    });
+  });
+</script>
+{% endblock %}

@@ -54,7 +54,8 @@ def por_tecnologia(proy, real, canal):
     df['Cubierto_Valor'] = df['Cubierto'] * df['Costo']
     df['Error_Valor'] = df['Error_Unidades'] * df['Costo']
     df['Sobreproyectado_Valor'] = (P - R).clip(lower=0) * df['Costo']
-    return df.drop(columns='Nombre_Reporte').sort_values('Error_Valor', ascending=False, ignore_index=True)
+    return df.drop(columns='Nombre_Reporte').sort_values(['Error_Unidades', 'Error_Valor'],
+                                                                  ascending=False, ignore_index=True)
 
 
 def _razon(numerador, denominador):

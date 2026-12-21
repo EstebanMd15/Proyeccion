@@ -1,0 +1,127 @@
+{% extends "base.html" %}
+{% block title %}Indicadores · {{ titulo_mes }}{% endblock %}
+{% block nav_ind %}activo{% endblock %}
+{% block content %}
+{% set CLASE = {"Deseado": "est-ok", "Revisar": "est-alerta", "Alarma": "est-critico", "No aplica": "est-pendiente"} %}
+{# Cada número va dos veces: en unidades (clase und) y en valor (clase val). El botón elige cuál se ve. #}
+<div id="vista" data-vista="unidades">
+<h1>Efectividad de la Proyección · {{ titulo_mes }}</h1>
+<p class="hint">Meta {{ meta }} (Deseado) · Tolerancia {{ tolerancia }} (Revisar).
+  Efectividad = Numerador ÷ Denominador: Numerador = Real − Error (lo bien proyectado), Denominador = Real.
+  Sesgo positivo: se proyectó de más; negativo: de menos.</p>
+
+<div class="row-botones selector-vista">
+  <button type="button" data-ver="unidades">Unidades</button>
+  <button type="button" data-ver="valor">Valor $</button>
+</div>
+
+<div class="row">
+  {% for t in tarjetas %}
+  <div class="card">
+    <h2>{{ 'Global' if t.agrupacion == 'Global' else t.canal }}</h2>
+    <div class="stat">
+      <span class="stat-label">Efectividad</span>
+      <span class="stat-value und">{{ t.efectividad_und }} <span class="estado {{ CLASE[t.nivel_efectividad_und] }}">{{ t.nivel_efectividad_und }}</span></span>
+      <span class="stat-value val">{{ t.efectividad }} <span class="estado {{ CLASE[t.nivel_efectividad] }}">{{ t.nivel_efectividad }}</span></span>
+    </div>
+    <div class="stat">
+      <span class="stat-label">Cobertura</span>
+      <span class="stat-value und">{{ t.cobertura_und }} <span class="estado {{ CLASE[t.nivel_cobertura_und] }}">{{ t.nivel_cobertura_und }}</span></span>
+      <span class="stat-value val">{{ t.cobertura }} <span class="estado {{ CLASE[t.nivel_cobertura] }}">{{ t.nivel_cobertura }}</span></span>
+    </div>
+    <div class="stat">
+      <span class="stat-label">Sesgo</span>
+      <span class="stat-value und">{{ t.sesgo_und }}</span>
+      <span class="stat-value val">{{ t.sesgo }}</span>
+    </div>
+    <div class="stat">
+      <span class="stat-label">Numerador</span>
+      <span class="stat-value und">{{ t.numerador_und }}</span>
+      <span class="stat-value val">${{ t.numerador }}</span>
+    </div>
+    <div class="stat">
+      <span class="stat-label">Denominador</span>
+      <span class="stat-value und">{{ t.denominador_und }}</span>
+      <span class="stat-value val">${{ t.denominador }}</span>
+    </div>
+    <div class="stat">
+      <span class="stat-label">Tecnologías</span>
+      <span class="stat-value">{{ t.tecnologias }}</span>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+
+<div class="card">
+  <h2>Por Categoría (rotación del canal)</h2>
+  <div class="tabla-scroll">
+    <table class="tabla-indicadores">
+      <thead>
+        <tr><th>Canal</th><th>Categoría</th><th>Tecnologías</th><th>Efectividad</th><th>Cobertura</th>
+            <th>Sesgo</th><th>Numerador</th><th>Denominador</th></tr>
+      </thead>
+      <tbody>
+        {% for c in categorias %}
+        <tr><td>{{ c.canal }}</td><td>{{ c.categoria }}</td><td>{{ c.tecnologias }}</td>
+            <td><span class="und">{{ c.efectividad_und }} <span class="estado {{ CLASE[c.nivel_efectividad_und] }}">{{ c.nivel_efectividad_und }}</span></span>
+                <span class="val">{{ c.efectividad }} <span class="estado {{ CLASE[c.nivel_efectividad] }}">{{ c.nivel_efectividad }}</span></span></td>
+            <td><span class="und">{{ c.cobertura_und }} <span class="estado {{ CLASE[c.nivel_cobertura_und] }}">{{ c.nivel_cobertura_und }}</span></span>
+                <span class="val">{{ c.cobertura }} <span class="estado {{ CLASE[c.nivel_cobertura] }}">{{ c.nivel_cobertura }}</span></span></td>
+            <td><span class="und">{{ c.sesgo_und }}</span><span class="val">{{ c.sesgo }}</span></td>
+            <td><span class="und">{{ c.numerador_und }}</span><span class="val">{{ c.numerador }}</span></td>
+            <td><span class="und">{{ c.denominador_und }}</span><span class="val">{{ c.denominador }}</span></td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="card">
+  <h2>Situación de las Tecnologías</h2>
+  <div class="tabla-scroll">
+    <table class="tabla-indicadores">
+      <thead>
+        <tr><th>Canal</th><th>Situación</th><th>Tecnologías</th><th>Proyectado</th><th>Real</th><th>Error</th></tr>
+      </thead>
+      <tbody>
+        {% for s in situaciones %}
+        <tr><td>{{ s.canal }}</td><td>{{ s.situacion }}</td><td>{{ s.tecnologias }}</td>
+            <td><span class="und">{{ s.proyectado_und }}</span><span class="val">{{ s.proyectado }}</span></td>
+            <td><span class="und">{{ s.real_und }}</span><span class="val">{{ s.real }}</span></td>
+            <td><span class="und">{{ s.error_und }}</span><span class="val">{{ s.error }}</span></td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{% if excluidas %}
+<div class="card">
+  <h2>Excluido del Real</h2>
+  <div class="tabla-scroll">
+    <table class="tabla-indicadores">
+      <thead><tr><th>Canal</th><th>Motivo</th><th>Filas</th><th>Unidades</th></tr></thead>
+      <tbody>
+        {% for e in excluidas %}
+        <tr><td>{{ e.canal }}</td><td>{{ e.motivo }}</td><td>{{ e.filas }}</td><td>{{ e.unidades }}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+
+<div class="row-botones">
+  <a href="/indicadores/descargar/{{ id }}"><button type="button">Descargar Excel</button></a>
+  <a href="/indicadores"><button type="button">Calcular otro mes</button></a>
+</div>
+</div>
+
+<script>
+  // Unidades por defecto; el botón cambia todo a valor ($) sin recalcular.
+  const vista = document.getElementById("vista");
+  document.querySelectorAll("[data-ver]").forEach((boton) => {
+    boton.addEventListener("click", () => { vista.dataset.vista = boton.dataset.ver; });
+  });
+</script>
+{% endblock %}

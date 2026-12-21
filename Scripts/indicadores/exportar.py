@@ -61,26 +61,28 @@ LETRA = {titulo: get_column_letter(i) for i, (titulo, _, _) in enumerate(COLS_DE
 # Resumen: (título, suma de una columna del Detalle o fórmula con {r}, formato).
 COLS_RESUMEN = [
     ('Tecnologías', 'contar', ENTERO),                                   # D
-    ('Proyectado $', 'Proyectado $', ENTERO),                            # E
-    ('Real $ (Denominador)', 'Real $', ENTERO),                          # F
-    ('Error $', 'Error $', ENTERO),                                      # G
-    ('Bien proyectado $ (Numerador)', '=F{r}-G{r}', ENTERO),             # H
-    ('Efectividad $', '=IF(F{r}>0,H{r}/F{r},"")', PORCENTAJE),           # I
-    ('Nivel Efectividad $', _nivel('I{r}'), None),                       # J
-    ('Cubierto $', 'Cubierto $', ENTERO),                                # K
-    ('Cobertura $', '=IF(F{r}>0,K{r}/F{r},"")', PORCENTAJE),             # L
-    ('Nivel Cobertura $', _nivel('L{r}'), None),                         # M
-    ('Sesgo $', '=IF(F{r}>0,E{r}/F{r}-1,"")', PORCENTAJE),               # N
-    ('Proyectado und', 'Proyectado', ENTERO),                            # O
-    ('Real und (Denominador)', 'Real', ENTERO),                          # P
-    ('Error und', 'Error und', ENTERO),                                  # Q
-    ('Bien proyectado und (Numerador)', '=P{r}-Q{r}', ENTERO),           # R
-    ('Efectividad und', '=IF(P{r}>0,R{r}/P{r},"")', PORCENTAJE),         # S
-    ('Nivel Efectividad und', _nivel('S{r}'), None),                     # T
-    ('Cubierto und', 'Cubierto und', ENTERO),                            # U
-    ('Cobertura und', '=IF(P{r}>0,U{r}/P{r},"")', PORCENTAJE),           # V
-    ('Nivel Cobertura und', _nivel('V{r}'), None),                       # W
-    ('Sesgo und', '=IF(P{r}>0,O{r}/P{r}-1,"")', PORCENTAJE),             # X
+    # Indicador oficial: en unidades
+    ('Proyectado und', 'Proyectado', ENTERO),                            # E
+    ('Real und (Denominador)', 'Real', ENTERO),                          # F
+    ('Error und', 'Error und', ENTERO),                                  # G
+    ('Bien proyectado und (Numerador)', '=F{r}-G{r}', ENTERO),           # H
+    ('Efectividad und', '=IF(F{r}>0,H{r}/F{r},"")', PORCENTAJE),         # I
+    ('Nivel Efectividad und', _nivel('I{r}'), None),                     # J
+    ('Cubierto und', 'Cubierto und', ENTERO),                            # K
+    ('Cobertura und', '=IF(F{r}>0,K{r}/F{r},"")', PORCENTAJE),           # L
+    ('Nivel Cobertura und', _nivel('L{r}'), None),                       # M
+    ('Sesgo und', '=IF(F{r}>0,E{r}/F{r}-1,"")', PORCENTAJE),             # N
+    # Referencia: en valor
+    ('Proyectado $', 'Proyectado $', ENTERO),                            # O
+    ('Real $ (Denominador)', 'Real $', ENTERO),                          # P
+    ('Error $', 'Error $', ENTERO),                                      # Q
+    ('Bien proyectado $ (Numerador)', '=P{r}-Q{r}', ENTERO),             # R
+    ('Efectividad $', '=IF(P{r}>0,R{r}/P{r},"")', PORCENTAJE),           # S
+    ('Nivel Efectividad $', _nivel('S{r}'), None),                       # T
+    ('Cubierto $', 'Cubierto $', ENTERO),                                # U
+    ('Cobertura $', '=IF(P{r}>0,U{r}/P{r},"")', PORCENTAJE),             # V
+    ('Nivel Cobertura $', _nivel('V{r}'), None),                         # W
+    ('Sesgo $', '=IF(P{r}>0,O{r}/P{r}-1,"")', PORCENTAJE),               # X
 ]
 
 
@@ -123,7 +125,7 @@ def _semaforo(ws, columnas, desde, hasta):
 def hoja_detalle(wb, detalle, canal):
     ws = wb.create_sheet(HOJAS[canal])
     _titulos(ws, 1, [t for t, _, _ in COLS_DETALLE])
-    d = limpiar_df(detalle[detalle['Canal'] == canal])   # ya viene ordenado por error en valor
+    d = limpiar_df(detalle[detalle['Canal'] == canal])   # ya viene ordenado por error en unidades
     for r, fila in enumerate(d.to_dict('records'), start=2):
         for col, (_, origen, formato) in enumerate(COLS_DETALLE, start=1):
             valor = origen.format(r=r) if origen.startswith('=') else fila[origen]

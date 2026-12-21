@@ -7,7 +7,7 @@
     <script>
         document.documentElement.dataset.theme = localStorage.getItem("tema") || "dark";
     </script>
-    <link rel="stylesheet" href="/static/style.css?v=12">
+    <link rel="stylesheet" href="/static/style.css?v=15">
 </head>
 <body>
     <nav class="topbar">
@@ -17,6 +17,7 @@
             <a href="/proyeccion" class="modulo {% block nav_proy %}{% endblock %}">PROYECCIÓN</a>
             <a href="/consumos" class="modulo {% block nav_cons %}{% endblock %}">CONSUMOS</a>
             <a href="/mejor-opcion" class="modulo {% block nav_mejor %}{% endblock %}">MEJOR OPCIÓN</a>
+            <a href="/indicadores" class="modulo {% block nav_ind %}{% endblock%}">INDICADORES</a>
         {% elif seccion == 'inventarios' %}
             <a href="/abastecimiento" class="modulo {% block nav_abast %}{% endblock %}">ABASTECIMIENTO</a>
             <a href="/reparto" class="modulo {% block nav_reparto %}{% endblock %}">REPARTO</a>

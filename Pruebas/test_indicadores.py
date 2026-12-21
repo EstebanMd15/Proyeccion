@@ -5,10 +5,12 @@ import pandas as pd
 import numpy as np
 import pytest
 from openpyxl import load_workbook
+from  fastapi.testclient import TestClient
 
 from Pruebas.conftest import DATOS, _faltan
 from Scripts.comun import db
 from Scripts.indicadores import config, entradas, exportar, motor
+from Scripts.web import app
 
 COLUMNAS = ['Codigo', 'Nombre_Reporte', 'Excluida', 'Filas', 'Real_Unidades', 'Entregado', 'Costo_Total']
 
@@ -108,9 +110,9 @@ def test_sin_proyeccion_ni_demanda_no_se_evalua(resultado):
     assert list(detalle.loc[detalle['Canal'] == 'Distribución', 'Codigo']) == ['M002']
 
 
-def test_detalle_ordenado_por_error_en_valor(resultado):
+def test_detalle_ordenado_por_error_en_unidades(resultado):
     d = resultado[0][resultado[0]['Canal'] == 'Dispensación']
-    assert d['Error_Valor'].is_monotonic_decreasing and d.iloc[0]['Codigo'] == 'M001'
+    assert list(d['Codigo']) == ['M003', 'M004', 'M001', 'M002'], 'error und 50, 40, 20 y 20 (empate: más $ primero)'
 
 
 def test_indicadores_agregados(resultado):
@@ -171,8 +173,7 @@ def test_detalle_con_formulas(libro):
     assert titulos[:13] == ['Código', 'Nombre', 'Molécula', 'Categoría ABC', 'Proyectado', 'Real', 'Entregado',
                             'Desviación %', 'Efectividad %', 'Cobertura %', 'Nivel Efectividad',
                             'Nivel Cobertura', 'Situación']
-    assert [ws.cell(r, 1).value for r in range(2, 4)] == ['M001', 'M004'], 'por error en valor: 200 y 120'
-    assert ws.max_row == 5
+    assert [ws.cell(r, 1).value for r in range(2, ws.max_row + 1)] == ['M003', 'M004', 'M001', 'M002']
     assert ws['I2'].value == '=IF(F2>0,MAX(0,1-ABS(E2-F2)/F2),"")'
     assert 'Resumen!$B$3' in ws['K2'].value, 'el nivel usa la meta del Resumen'
 
@@ -186,7 +187,8 @@ def test_resumen_metas_y_filas(libro):
                      ('Categoría', 'Dispensación', 'A'), ('Categoría', 'Dispensación', 'M'),
                      ('Categoría', 'Dispensación', 'B'), ('Categoría', 'Dispensación', motor.SIN_CATEGORIA),
                      ('Canal', 'Distribución', 'Todas'), ('Categoría', 'Distribución', 'B')]
-    assert ws['H6'].value == 'Bien proyectado $ (Numerador)' and ws['H7'].value == '=F7-G7'
+    assert ws['H6'].value == 'Bien proyectado und (Numerador)' and ws['H7'].value == '=F7-G7'
+    assert ws['R6'].value == 'Bien proyectado $ (Numerador)' and ws['R7'].value == '=P7-Q7'
     assert 'Detalle_Dispensacion' in ws['F7'].value and 'Detalle_Distribucion' in ws['F7'].value
 
 
@@ -195,3 +197,76 @@ def test_formato(libro):
     for celda in (ws['A1'], ws['B2'], ws['I2']):
         assert (celda.font.name, celda.font.sz, celda.font.i) == ('Calibri', 12, False)
     assert ws['A1'].fill.fgColor.rgb.endswith('D9EAD3')
+
+# Fase 4: pantalla.
+def _proyeccion_excel(df=PROYECCION, hoja='Todo REST CEDI'):
+    archivo = io.BytesIO()
+    df.to_excel(archivo, sheet_name=hoja, startrow=1, index=False)   # la Proyección trae una fila antes de los títulos
+    archivo.seek(0)
+    return archivo
+
+
+@pytest.fixture
+def pantalla(monkeypatch):
+    """La app con el real del mes falso (sin MySQL). Anota qué mes se pidió."""
+    pedidos = []
+    excluidas = pd.DataFrame({'Canal': ['Dispensación'], 'Excluida': [config.BODEGA_EXCLUIDA], 'Filas': [3],
+                              'Real_Unidades': [12]})
+
+    def real_falso(mes):
+        pedidos.append(str(mes))
+        return REAL_DISP, REAL_DIST, excluidas
+    monkeypatch.setattr(entradas, 'real_del_mes', real_falso)
+    return TestClient(app), pedidos
+
+
+def _calcular(cliente, mes='2026-11', archivo=None):
+    files = {'proyeccion': ('proyeccion.xlsx', archivo or _proyeccion_excel())}
+    return cliente.post('/compras/indicadores', files=files, data={'mes': mes})
+
+
+def test_pagina_trae_el_mes_anterior(pantalla):
+    cliente, _ = pantalla
+    resp = cliente.get('/indicadores')
+    assert resp.status_code == 200 and f'"{entradas.mes_evaluado()}"' in resp.text
+
+
+def test_calcular_muestra_el_resumen_y_descarga(pantalla):
+    cliente, pedidos = pantalla
+    resp = _calcular(cliente)
+    assert resp.status_code == 200 and pedidos == ['2026-11']
+    pagina = cliente.get(f"/indicadores/resultado/{resp.json()['id']}")
+    assert pagina.status_code == 200
+    assert 'Noviembre 2026' in pagina.text
+    assert '60.6%' in pagina.text and '800' in pagina.text and '1,320' in pagina.text   # efectividad $ disp.
+    assert 'data-vista="unidades"' in pagina.text, 'abre en unidades'
+    assert '35.0%' in pagina.text and '>200<' in pagina.text   # efectividad und disp.: 70 / 200
+    assert config.BODEGA_EXCLUIDA in pagina.text
+    excel = cliente.get(f"/indicadores/descargar/{resp.json()['id']}")
+    assert 'Efectividad_Proyeccion_NOVIEMBRE2026.xlsx' in excel.headers['content-disposition']
+    assert load_workbook(io.BytesIO(excel.content)).sheetnames[0] == 'Resumen'
+
+
+def test_sin_proyeccion_da_error(pantalla):
+    cliente, pedidos = pantalla
+    resp = cliente.post('/compras/indicadores', data={'mes': '2026-11'})
+    assert resp.status_code == 400 and resp.json()['error'] == 'Falta la Proyección.' and pedidos == []
+
+
+def test_proyeccion_sin_columnas_da_error(pantalla):
+    cliente, pedidos = pantalla
+    resp = _calcular(cliente, archivo=_proyeccion_excel(PROYECCION.drop(columns='Demanda_Rem_Mensual')))
+    assert resp.status_code == 400 and 'Demanda_Rem_Mensual' in resp.json()['error'] and pedidos == []
+
+
+def test_mes_sin_cerrar_da_error(pantalla):
+    cliente, pedidos = pantalla
+    resp = _calcular(cliente, mes=str(entradas.mes_evaluado() + 1))
+    assert resp.status_code == 400 and 'todavía no ha cerrado' in resp.json()['error'] and pedidos == []
+
+
+def test_resultado_vencido(pantalla):
+    cliente, _ = pantalla
+    resp = cliente.get('/indicadores/resultado/no-existe')
+    assert resp.status_code == 200 and 'ya no está disponible' in resp.text
+    assert cliente.get('/indicadores/descargar/no-existe').status_code == 404

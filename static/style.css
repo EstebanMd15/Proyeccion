@@ -417,3 +417,13 @@ transform:translateY(-2px);}
 }
 
 .card .estado { display: inline-block; margin-top: 10px;}
+
+/* Indicadores: números a la derecha; Canal y Categoría/Situación/Motivo a la izquierda */
+.tabla-indicadores th, .tabla-indicadores td { text-align: right; font-family: 'Cascadia Code', Consolas, monospace; }
+.tabla-indicadores th:nth-child(-n+2), .tabla-indicadores td:nth-child(-n+2) { text-align: left; font-family: inherit; }
+.tabla-indicadores .estado, .stat-value .estado { margin-top: 0; }
+.tabla-indicadores th, .tabla-indicadores td { padding: 8px 10px; white-space: nowrap; }
+.tabla-indicadores th { font-size: 13px; letter-spacing: 0; }/* Indicadores: botón Unidades / Valor (se ve solo la vista elegida; el botón apagado queda tenue) */
+[data-vista="unidades"] .val, [data-vista="valor"] .und { display: none; }
+.selector-vista { margin-bottom: 16px; }
+[data-vista="unidades"] [data-ver="valor"], [data-vista="valor"] [data-ver="unidades"] { opacity: .45; }

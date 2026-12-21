@@ -18,8 +18,9 @@ def leer_proyeccion(archivo):
     if hoja is None:
         raise ValueError("no trae la hoja 'Todo REST CEDI' ni 'Todo'")
     df = libro.parse(hoja, skiprows=1)
-    df['Codigo'] = _codigo(df['Codigo'])
-    df['Codigo_Molecula'] = _codigo(df['Codigo_Molecula'])
+    for col in ('Codigo', 'Codigo_Molecula'):   # si falta alguna, la revisión de columnas lo avisa
+        if col in df.columns:
+            df[col] = _codigo(df[col])
     return df
 
 def _por_codigo(df):
