@@ -19,6 +19,7 @@ def leer_proyeccion(archivo):
         raise ValueError("no trae la hoja 'Todo REST CEDI' ni 'Todo'")
     df = libro.parse(hoja, skiprows=1)
     df['Codigo'] = _codigo(df['Codigo'])
+    df['Codigo_Molecula'] = _codigo(df['Codigo_Molecula'])
     return df
 
 def _por_codigo(df):

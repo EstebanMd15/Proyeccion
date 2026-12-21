@@ -19,6 +19,7 @@ def nivel(valor):
     """Semáforo: deseas >= meta, Revisar => tolerancia, Alarma por debajo; sin valor: no aplica"""
     if pd.isna(valor):
         return "No aplica"
+    valor = round(valor, 9)   # 0,8999999999999999 es 90 %, como lo ve Excel
     if valor >= config.META_DESEADO:
         return "Deseado"
     return "Revisar" if valor >= config.META_REVISAR else "Alarma"

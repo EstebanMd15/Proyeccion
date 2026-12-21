@@ -1,11 +1,14 @@
 """Pruebas del módulo Indicadores. Correr desde la raiz:  python -m pytest Pruebas"""
+import io
+
 import pandas as pd
 import numpy as np
 import pytest
+from openpyxl import load_workbook
 
 from Pruebas.conftest import DATOS, _faltan
 from Scripts.comun import db
-from Scripts.indicadores import config, entradas, motor
+from Scripts.indicadores import config, entradas, exportar, motor
 
 COLUMNAS = ['Codigo', 'Nombre_Reporte', 'Excluida', 'Filas', 'Real_Unidades', 'Entregado', 'Costo_Total']
 
@@ -132,3 +135,63 @@ def test_por_molecula(resultado):
     assert mol1['Efectividad_Molecula'] == pytest.approx(1 - 100 / 1200)       # 1300 proyectado vs 1200 real
     assert mol1['Nivel_Molecula'] == 'Revisar'
     assert _fila(detalle, 'Dispensación', 'M001')['Efectividad_Molecula'] == pytest.approx(1 - 100 / 1200)
+
+def test_nivel_en_el_limite():
+    assert motor.nivel(1 - abs(2.2 - 2) / 2) == 'Revisar', '0,8999999999999999 es 90 %'
+
+
+def test_proyeccion_deja_la_molecula_como_texto():
+    archivo = io.BytesIO()
+    pd.DataFrame({'Codigo': [123.0], 'Codigo_Molecula': [1137.0]}).to_excel(archivo, sheet_name='Todo',
+                                                                           startrow=1, index=False)
+    df = entradas.leer_proyeccion(archivo)
+    assert (df.loc[0, 'Codigo'], df.loc[0, 'Codigo_Molecula']) == ('123', '1137')
+
+
+# Fase 3: Excel.
+def test_nombre_del_archivo():
+    assert exportar.nombre_archivo(pd.Period('2026-11', 'M')) == 'Efectividad_Proyeccion_NOVIEMBRE2026.xlsx'
+
+
+@pytest.fixture
+def libro(resultado):
+    detalle, _, moleculas = resultado
+    archivo = io.BytesIO()
+    exportar.exportar(detalle, moleculas, pd.Period('2026-11', 'M'), archivo)
+    return load_workbook(archivo)
+
+
+def test_excel_tiene_las_hojas(libro):
+    assert libro.sheetnames == ['Resumen', 'Detalle_Dispensacion', 'Detalle_Distribucion', 'Resumen_Molecula']
+
+
+def test_detalle_con_formulas(libro):
+    ws = libro['Detalle_Dispensacion']
+    titulos = [c.value for c in ws[1]]
+    assert titulos[:13] == ['Código', 'Nombre', 'Molécula', 'Categoría ABC', 'Proyectado', 'Real', 'Entregado',
+                            'Desviación %', 'Efectividad %', 'Cobertura %', 'Nivel Efectividad',
+                            'Nivel Cobertura', 'Situación']
+    assert [ws.cell(r, 1).value for r in range(2, 4)] == ['M001', 'M004'], 'por error en valor: 200 y 120'
+    assert ws.max_row == 5
+    assert ws['I2'].value == '=IF(F2>0,MAX(0,1-ABS(E2-F2)/F2),"")'
+    assert 'Resumen!$B$3' in ws['K2'].value, 'el nivel usa la meta del Resumen'
+
+
+def test_resumen_metas_y_filas(libro):
+    ws = libro['Resumen']
+    assert (ws['B3'].value, ws['B4'].value) == (config.META_DESEADO, config.META_REVISAR)
+    assert ws['B3'].fill.fgColor.rgb.endswith('FFFF00')
+    filas = [tuple(ws.cell(r, c).value for c in (1, 2, 3)) for r in range(7, ws.max_row + 1)]
+    assert filas == [('Global', 'Todos', 'Todas'), ('Canal', 'Dispensación', 'Todas'),
+                     ('Categoría', 'Dispensación', 'A'), ('Categoría', 'Dispensación', 'M'),
+                     ('Categoría', 'Dispensación', 'B'), ('Categoría', 'Dispensación', motor.SIN_CATEGORIA),
+                     ('Canal', 'Distribución', 'Todas'), ('Categoría', 'Distribución', 'B')]
+    assert ws['H6'].value == 'Bien proyectado $ (Numerador)' and ws['H7'].value == '=F7-G7'
+    assert 'Detalle_Dispensacion' in ws['F7'].value and 'Detalle_Distribucion' in ws['F7'].value
+
+
+def test_formato(libro):
+    ws = libro['Detalle_Dispensacion']
+    for celda in (ws['A1'], ws['B2'], ws['I2']):
+        assert (celda.font.name, celda.font.sz, celda.font.i) == ('Calibri', 12, False)
+    assert ws['A1'].fill.fgColor.rgb.endswith('D9EAD3')
