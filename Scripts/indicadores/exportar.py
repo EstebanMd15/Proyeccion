@@ -1,11 +1,13 @@
-"""Excel del indicador de efectividad: Resumen, Detalle por canal y Resumen por molécula, con fórmulas vivas."""
+"""Excel del indicador de efectividad: Resumen, Detalle por canal y Resumen por molécula con fórmulas vivas;
+Top por error en unidades y Oportunidades de mejora."""
+import pandas as pd
 from openpyxl import Workbook
 from openpyxl.formatting.rule import CellIsRule
-from openpyxl.styles import Font, PatternFill
+from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.utils import get_column_letter
 
 from Scripts.comun.excel import limpiar_df
-from Scripts.indicadores import config
+from Scripts.indicadores import analisis, config, motor
 
 MESES = ['ENERO', 'FEBRERO', 'MARZO', 'ABRIL', 'MAYO', 'JUNIO', 'JULIO', 'AGOSTO', 'SEPTIEMBRE', 'OCTUBRE',
          'NOVIEMBRE', 'DICIEMBRE']
@@ -55,6 +57,7 @@ COLS_DETALLE = [
     ('Cubierto und', '=MIN(E{r},F{r})', ENTERO),
     ('Error und', '=ABS(E{r}-F{r})', ENTERO),
     ('Categoría Medicamento', 'Categoria Medicamento', None),
+    ('Acción sugerida', 'Accion', None),
 ]
 LETRA = {titulo: get_column_letter(i) for i, (titulo, _, _) in enumerate(COLS_DETALLE, start=1)}
 
@@ -131,6 +134,7 @@ def hoja_detalle(wb, detalle, canal):
             valor = origen.format(r=r) if origen.startswith('=') else fila[origen]
             _celda(ws, r, col, valor, formato)
     _semaforo(ws, [LETRA['Nivel Efectividad'], LETRA['Nivel Cobertura']], 2, ws.max_row)
+    ws.column_dimensions[LETRA['Acción sugerida']].width = 70
     ws.auto_filter.ref = ws.dimensions
     ws.freeze_panes = 'B2'
 
@@ -186,12 +190,66 @@ def hoja_moleculas(wb, moleculas):
     ws.freeze_panes = 'A2'
 
 
-def exportar(detalle, moleculas, mes, destino):
-    """Escribe el Excel en destino (ruta o BytesIO). Las fórmulas se calculan al abrirlo en Excel."""
+TITULO_DIRECCION = {analisis.POR_ENCIMA: 'Por encima: se proyectó de más (Diferencia = Proyectado - Real)',
+                    analisis.POR_DEBAJO: 'Por debajo: se proyectó de menos (Diferencia = Real - Proyectado)'}
+COLS_TOP = [('Puesto', 'Puesto', None, 8), ('Código', 'Codigo', None, 12), ('Nombre', 'Nombre', None, 45),
+            ('Molécula', 'Codigo_Molecula', None, 12), ('Categoría ABC', 'Categoria ABC', None, 15),
+            ('Situación', 'Situacion', None, 26), ('Proyectado', 'Proyectado', ENTERO, 13),
+            ('Real', 'Real', ENTERO, 13), ('Diferencia und', 'Diferencia', ENTERO, 16),
+            ('Error $', 'Error_Valor', ENTERO, 16), ('Efectividad %', 'Efectividad', PORCENTAJE, 15),
+            ('Acción sugerida', 'Accion', None, 90)]
+COLS_OPORTUNIDADES = [('Canal', 'Canal', 15), ('Dato', 'Dato', 70), ('Interpretación', 'Interpretacion', 45),
+                      ('Acción', 'Accion', 70), ('Responsable', 'Responsable', 15)]
+AJUSTAR = Alignment(wrap_text=True, vertical='top')
+
+
+def _valor(v):
+    """openpyxl no sabe escribir NaN: la celda queda vacía."""
+    return None if isinstance(v, float) and pd.isna(v) else v
+
+
+def hoja_top(wb, top):
+    """Por canal, la lista de los que más se pasaron y la de los que más faltaron, en unidades."""
+    ws = wb.create_sheet(f'Top_{config.N_TOP}')
+    for col, (_, _, _, ancho) in enumerate(COLS_TOP, start=1):
+        ws.column_dimensions[get_column_letter(col)].width = ancho
+    r = 1
+    for (canal, direccion), b in limpiar_df(top).groupby(['Canal', 'Direccion'], sort=False):
+        _celda(ws, r, 1, f'{canal} · {TITULO_DIRECCION[direccion]}').font = NEGRITA
+        r += 1
+        for col, (titulo, _, _, _) in enumerate(COLS_TOP, start=1):
+            c = _celda(ws, r, col, titulo)
+            c.font, c.fill = NEGRITA, ENCABEZADO
+        for fila in b.to_dict('records'):
+            r += 1
+            for col, (_, origen, formato, _) in enumerate(COLS_TOP, start=1):
+                _celda(ws, r, col, _valor(fila[origen]), formato)
+        r += 2
+
+
+def hoja_oportunidades(wb, oportunidades):
+    ws = wb.create_sheet('Oportunidades')
+    for col, (titulo, _, ancho) in enumerate(COLS_OPORTUNIDADES, start=1):
+        c = _celda(ws, 1, col, titulo)
+        c.font, c.fill = NEGRITA, ENCABEZADO
+        ws.column_dimensions[get_column_letter(col)].width = ancho
+    for r, fila in enumerate(oportunidades.to_dict('records'), start=2):
+        for col, (_, origen, _) in enumerate(COLS_OPORTUNIDADES, start=1):
+            _celda(ws, r, col, fila[origen]).alignment = AJUSTAR
+    ws.freeze_panes = 'A2'
+
+
+def exportar(detalle, moleculas, mes, destino, oportunidades=None):
+    """Escribe el Excel en destino (ruta o BytesIO). Las fórmulas se calculan al abrirlo en Excel.
+    Sin oportunidades, las calcula sin lo excluido del real (no sabría si hubo documentos AA)."""
+    if oportunidades is None:
+        oportunidades = analisis.oportunidades(detalle, motor.resumen(detalle), moleculas)
     wb = Workbook()
     hoja_resumen(wb, detalle, mes)
     for canal in HOJAS:
         hoja_detalle(wb, detalle, canal)
     hoja_moleculas(wb, moleculas)
+    hoja_top(wb, analisis.top(detalle))
+    hoja_oportunidades(wb, oportunidades)
     wb.save(destino)
     return destino

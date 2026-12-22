@@ -427,3 +427,7 @@ transform:translateY(-2px);}
 [data-vista="unidades"] .val, [data-vista="valor"] .und { display: none; }
 .selector-vista { margin-bottom: 16px; }
 [data-vista="unidades"] [data-ver="valor"], [data-vista="valor"] [data-ver="unidades"] { opacity: .45; }
+/* Indicadores: columnas de texto (nombre, acción) a la izquierda y con salto de línea */
+.tabla-indicadores .texto { text-align: left; font-family: inherit; white-space: normal; min-width: 140px; }
+.tabla-indicadores .corto { text-align: left; font-family: inherit; }
+.tabla-texto th, .tabla-texto td { text-align: left; font-family: inherit; vertical-align: top; }

@@ -99,6 +99,31 @@ def por_molecula(detalle):
     return m.sort_values('Real_Valor', ascending=False, ignore_index=True)
 
 
+def acciones(detalle):
+    """Acción sugerida de cada tecnología: por encima, por debajo o sin proyección. Si otro código de la
+    misma molécula (en el mismo canal) quedó al revés, lo nombra: la demanda pudo pasar de uno al otro."""
+    d = detalle
+    encima, debajo = d['Proyectado'] > d['Real'], d['Proyectado'] < d['Real']
+    claves = list(zip(d['Canal'], d['Codigo_Molecula']))
+
+    def hermanos(mascara):
+        """Por cada fila, los códigos de su molécula que cumplen la máscara (hasta 3)."""
+        g = d[mascara].groupby(['Canal', 'Codigo_Molecula'])['Codigo'].agg(
+            lambda s: ', '.join(s.astype(str).head(3)))
+        return pd.Series([g.get(k, '') for k in claves], index=d.index)
+
+    hermanos_debajo, hermanos_encima = hermanos(debajo), hermanos(encima)
+    accion = pd.Series('', index=d.index)
+    accion[encima] = config.ACCION_ENCIMA
+    accion[debajo] = config.ACCION_DEBAJO
+    accion[d['Situacion'] == SIN_PROYECCION] = config.ACCION_SIN_PROYECCION
+    con = encima & (hermanos_debajo != '')
+    accion[con] = [config.ACCION_ENCIMA_HERMANO.format(codigos=c) for c in hermanos_debajo[con]]
+    con = debajo & (hermanos_encima != '')
+    accion[con] = [config.ACCION_DEBAJO_HERMANO.format(codigos=c) for c in hermanos_encima[con]]
+    return accion
+
+
 def evaluar(proy, real_disp, real_dist):
     """Devuelve (detalle por tecnología, resumen, por molécula)."""
     detalle = pd.concat([por_tecnologia(proy, real_disp, 'Dispensación'),
@@ -106,4 +131,5 @@ def evaluar(proy, real_disp, real_dist):
     moleculas = por_molecula(detalle)
     detalle = detalle.merge(moleculas[['Canal', 'Codigo_Molecula', 'Efectividad_Molecula']],
                             on=['Canal', 'Codigo_Molecula'], how='left')
+    detalle['Accion'] = acciones(detalle)
     return detalle, resumen(detalle), moleculas

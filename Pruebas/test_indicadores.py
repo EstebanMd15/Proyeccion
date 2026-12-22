@@ -9,7 +9,7 @@ from  fastapi.testclient import TestClient
 
 from Pruebas.conftest import DATOS, _faltan
 from Scripts.comun import db
-from Scripts.indicadores import config, entradas, exportar, motor
+from Scripts.indicadores import analisis, config, entradas, exportar, motor
 from Scripts.web import app
 
 COLUMNAS = ['Codigo', 'Nombre_Reporte', 'Excluida', 'Filas', 'Real_Unidades', 'Entregado', 'Costo_Total']
@@ -164,7 +164,8 @@ def libro(resultado):
 
 
 def test_excel_tiene_las_hojas(libro):
-    assert libro.sheetnames == ['Resumen', 'Detalle_Dispensacion', 'Detalle_Distribucion', 'Resumen_Molecula']
+    assert libro.sheetnames == ['Resumen', 'Detalle_Dispensacion', 'Detalle_Distribucion', 'Resumen_Molecula',
+                                'Top_20', 'Oportunidades']
 
 
 def test_detalle_con_formulas(libro):
@@ -242,6 +243,8 @@ def test_calcular_muestra_el_resumen_y_descarga(pantalla):
     assert 'data-vista="unidades"' in pagina.text, 'abre en unidades'
     assert '35.0%' in pagina.text and '>200<' in pagina.text   # efectividad und disp.: 70 / 200
     assert config.BODEGA_EXCLUIDA in pagina.text
+    assert 'Oportunidades de Mejora' in pagina.text and 'Top 20 · Dispensación · Por encima' in pagina.text
+    assert config.ACCION_SIN_PROYECCION in pagina.text
     excel = cliente.get(f"/indicadores/descargar/{resp.json()['id']}")
     assert 'Efectividad_Proyeccion_NOVIEMBRE2026.xlsx' in excel.headers['content-disposition']
     assert load_workbook(io.BytesIO(excel.content)).sheetnames[0] == 'Resumen'
@@ -270,3 +273,65 @@ def test_resultado_vencido(pantalla):
     resp = cliente.get('/indicadores/resultado/no-existe')
     assert resp.status_code == 200 and 'ya no está disponible' in resp.text
     assert cliente.get('/indicadores/descargar/no-existe').status_code == 404
+
+
+# Fase 5: Top y oportunidades de mejora.
+def _accion(detalle, canal, codigo):
+    return _fila(detalle, canal, codigo)['Accion']
+
+
+def test_accion_sugerida(resultado):
+    detalle = resultado[0]
+    assert 'M002' in _accion(detalle, 'Dispensación', 'M001'), 'por encima, con su hermano de molécula por debajo'
+    assert 'M001' in _accion(detalle, 'Dispensación', 'M002'), 'por debajo, con su hermano por encima'
+    assert _accion(detalle, 'Dispensación', 'M003') == config.ACCION_ENCIMA        # MOL2 no tiene hermanos
+    assert _accion(detalle, 'Dispensación', 'M004') == config.ACCION_SIN_PROYECCION
+    assert _accion(detalle, 'Distribución', 'M002') == config.ACCION_DEBAJO        # en Distribución va solo
+
+
+def test_top_por_canal_y_direccion(resultado):
+    t = analisis.top(resultado[0])
+    lista = lambda canal, direccion: list(t.loc[(t['Canal'] == canal) & (t['Direccion'] == direccion), 'Codigo'])
+    assert lista('Dispensación', analisis.POR_ENCIMA) == ['M003', 'M001']    # se pasaron 50 y 20 und
+    assert lista('Dispensación', analisis.POR_DEBAJO) == ['M004', 'M002']    # faltaron 40 y 20 und
+    assert lista('Distribución', analisis.POR_DEBAJO) == ['M002']
+    assert lista('Distribución', analisis.POR_ENCIMA) == []
+    assert list(t.loc[t['Codigo'] == 'M003', 'Puesto']) == [1]
+
+
+def test_top_corta_en_n(resultado):
+    assert len(analisis.top(resultado[0], n=1)) == 3   # una por cada lista que tiene códigos
+
+
+def test_oportunidades(resultado):
+    detalle, resumen, moleculas = resultado
+    aa = pd.DataFrame({'Canal': ['Dispensación'], 'Excluida': [config.SUFIJO_EXCLUIDO], 'Filas': [3],
+                       'Real_Unidades': [12]})
+    o = analisis.oportunidades(detalle, resumen, moleculas, aa)
+    disp = list(o.loc[o['Canal'] == 'Dispensación', 'Interpretacion'])
+    assert disp == ['La categoría A se proyecta de más.',                       # sesgo +25 %
+                    'La categoría M se proyecta de menos.',                     # sesgo -25 %
+                    'Se proyectaron códigos que nadie pidió en el mes.',        # M003
+                    'Códigos nuevos o sin historia que la Proyección no tuvo en cuenta.',   # M004
+                    'La demanda se mueve entre códigos de la misma molécula (sustitución).',  # MOL1 91,7 %
+                    'Se excluyen del real; si la Proyección los contó como consumo, su demanda queda inflada.']
+    assert list(o.loc[o['Canal'] == 'Distribución', 'Interpretacion']) == ['La categoría B se proyecta de menos.']
+    assert set(o['Responsable']) == {config.RESPONSABLE}
+    assert '1 código proyectado sin demanda: 50 und (23.8% de lo proyectado).' in set(o['Dato'])
+
+
+def test_oportunidades_sin_documentos_aa(resultado):
+    o = analisis.oportunidades(*resultado)
+    assert not o['Dato'].str.contains('documentos AA').any()
+
+
+def test_excel_top_y_oportunidades(libro):
+    top = libro['Top_20']
+    assert top['A1'].value.startswith('Dispensación · Por encima')
+    assert [top.cell(r, 2).value for r in (3, 4)] == ['M003', 'M001']
+    oportunidades = libro['Oportunidades']
+    assert [c.value for c in oportunidades[1]] == ['Canal', 'Dato', 'Interpretación', 'Acción', 'Responsable']
+    assert oportunidades.max_row == 7            # 6 oportunidades sin la de documentos AA, más el título
+    detalle = libro['Detalle_Dispensacion']
+    assert detalle.cell(1, detalle.max_column).value == 'Acción sugerida'
+

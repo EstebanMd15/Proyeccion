@@ -9,7 +9,7 @@ from fastapi.responses import JSONResponse
 from Scripts.comun.plantillas import templates
 from Scripts.comun.respuestas import respuesta_excel
 from Scripts.comun.validacion import Revision
-from Scripts.indicadores import config, entradas, exportar, motor
+from Scripts.indicadores import analisis, config, entradas, exportar, motor
 
 router = APIRouter()
 
@@ -57,7 +57,21 @@ def _orden_categoria(fila):
     return (list(exportar.HOJAS).index(fila['canal']),
             orden.index(categoria) if categoria in orden else len(orden), categoria)
 
-def _contexto(periodo, resumen, detalle, excluidas):
+def _top(top):
+    """Las listas del Top, una por canal y dirección, listas para mostrar."""
+    bloques = []
+    for (canal, direccion), b in top.groupby(['Canal', 'Direccion'], sort=False):
+        bloques.append({'canal': canal, 'direccion': direccion, 'titulo': exportar.TITULO_DIRECCION[direccion],
+                        'filas': [{'puesto': f['Puesto'], 'codigo': f['Codigo'], 'nombre': f['Nombre'],
+                                   'categoria': f['Categoria ABC'], 'situacion': f['Situacion'],
+                                   'proyectado': f"{f['Proyectado']:,.0f}", 'real': f"{f['Real']:,.0f}",
+                                   'diferencia': f"{f['Diferencia']:,.0f}", 'error': f"{f['Error_Valor']:,.0f}",
+                                   'efectividad': _pct(f['Efectividad']), 'accion': f['Accion']}
+                                  for f in b.to_dict('records')]})
+    return bloques
+
+
+def _contexto(periodo, resumen, detalle, excluidas, oportunidades):
     filas = [_fila(f) for f in resumen.to_dict('records')]
     situaciones = detalle.groupby(['Canal', 'Situacion'], sort=False).agg(
         Tecnologias=('Codigo', 'size'), Proyectado=('Proyectado', 'sum'), Real=('Real', 'sum'),
@@ -75,6 +89,9 @@ def _contexto(periodo, resumen, detalle, excluidas):
                         for s in situaciones.to_dict('records')],
         'excluidas': [{'canal': e['Canal'], 'motivo': e['Excluida'], 'filas': f"{int(e['Filas']):,}",
                        'unidades': f"{e['Real_Unidades']:,.0f}"} for e in excluidas.to_dict('records')],
+        'n_top': config.N_TOP,
+        'top': _top(analisis.top(detalle)),
+        'oportunidades': oportunidades.to_dict('records'),
     }
 
 @router.get('/indicadores')
@@ -95,8 +112,9 @@ def indicadores_calcular(proyeccion: UploadFile | None = File(None),
         r.terminar()
         real_disp, real_dist, excluidas = entradas.real_del_mes(periodo)
         detalle, resumen, moleculas = motor.evaluar(proy, real_disp, real_dist)
+        oportunidades = analisis.oportunidades(detalle, resumen, moleculas, excluidas)
         buffer = io.BytesIO()
-        exportar.exportar(detalle, moleculas, periodo, buffer)
+        exportar.exportar(detalle, moleculas, periodo, buffer, oportunidades=oportunidades)
     except ValueError as e:
         return JSONResponse({'error': str(e)}, status_code=400)
     except Exception as e:
@@ -105,7 +123,7 @@ def indicadores_calcular(proyeccion: UploadFile | None = File(None),
 
     id_resultado = uuid.uuid4().hex
     resultados[id_resultado] = {'excel': buffer.getvalue(), 'nombre': exportar.nombre_archivo(periodo),
-                                'contexto': _contexto(periodo, resumen, detalle, excluidas)}
+                                'contexto': _contexto(periodo, resumen, detalle, excluidas, oportunidades)}
     while len(resultados) > MAX_RESULTADOS:  # no dejar crecer la memoria: se van los más viejos
         resultados.pop(next(iter(resultados)))
     return JSONResponse({'id': id_resultado})

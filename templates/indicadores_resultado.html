@@ -95,6 +95,49 @@
   </div>
 </div>
 
+<div class="card">
+  <h2>Oportunidades de Mejora</h2>
+  {% if oportunidades %}
+  <div>
+    <table class="tabla-texto">
+      <thead><tr><th>Canal</th><th>Dato</th><th>Interpretación</th><th>Acción</th><th>Responsable</th></tr></thead>
+      <tbody>
+        {% for o in oportunidades %}
+        <tr><td>{{ o.Canal }}</td><td>{{ o.Dato }}</td><td>{{ o.Interpretacion }}</td><td>{{ o.Accion }}</td>
+            <td>{{ o.Responsable }}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="hint">No se encontraron patrones para mejorar en este mes.</p>
+  {% endif %}
+</div>
+
+{% for b in top %}
+<div class="card">
+  <h2>Top {{ n_top }} · {{ b.canal }} · {{ b.direccion }}</h2>
+  <p class="hint">{{ b.titulo }}, en unidades.</p>
+  <div class="tabla-scroll">
+    <table class="tabla-indicadores">
+      <thead>
+        <tr><th>#</th><th>Código</th><th class="texto">Nombre</th><th class="corto">Categoría</th><th>Proyectado</th>
+            <th>Real</th><th><span class="und">Diferencia</span><span class="val">Error $</span></th>
+            <th>Efectividad</th><th class="texto">Acción sugerida</th></tr>
+      </thead>
+      <tbody>
+        {% for f in b.filas %}
+        <tr><td>{{ f.puesto }}</td><td>{{ f.codigo }}</td><td class="texto">{{ f.nombre }}</td>
+            <td class="corto">{{ f.categoria }}</td><td>{{ f.proyectado }}</td><td>{{ f.real }}</td>
+            <td><span class="und">{{ f.diferencia }}</span><span class="val">{{ f.error }}</span></td>
+            <td>{{ f.efectividad }}</td><td class="texto">{{ f.accion }}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endfor %}
+
 {% if excluidas %}
 <div class="card">
   <h2>Excluido del Real</h2>
