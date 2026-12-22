@@ -2,10 +2,11 @@
 Correr desde la raiz del proyecto:  python -m pytest Pruebas"""
 import pandas as pd
 import pytest
+from sqlalchemy import create_engine
 
 from Pruebas.conftest import ARCHIVOS, CONTRATO, DATOS, REPARTO, _abrir, _faltan, subir
 from Scripts.proyeccion.carga import cargar_datos
-from Scripts.comun import consumos
+from Scripts.comun import consumos, db
 
 HOY = '2026-12-18'   # mes en curso: 2026_12; el anterior: 2026_11
 
@@ -44,6 +45,26 @@ def test_avisa_los_meses_sin_datos(base):
     assert sin_datos == ['2026_06', '2026_07']
     assert not any(p.name.startswith('remisiones_2026_06') for p in consumos.CARPETA.iterdir()), \
         'un mes vacio no se guarda'
+
+
+def test_no_lee_los_meses_guardados_con_los_documentos_AA(base):
+    viejo = pd.DataFrame({'PERIODO': ['2026_09'], 'CODIGO': ['M00001'], 'CONSUMO_TOTAL': [999]})
+    viejo.to_pickle(consumos.CARPETA / 'dispensacion_2026_09.pkl')
+    tabla, _ = consumos.consumo('dispensacion', '2026_09', '2026_09', hoy=HOY)
+    assert base == ['2026_09'] and tabla['CONSUMO_TOTAL'].tolist() == [10]
+
+
+def test_la_dispensacion_excluye_los_documentos_AA(monkeypatch):
+    """Corre la consulta real en una base de prueba (SQLite), no en MySQL."""
+    documentos = {'F-100': 1, 'F-100AA': 10, 'F-101AA ': 100, 'AA-102': 1000, None: 10000, '': 100000}
+    motor = create_engine('sqlite://')
+    pd.DataFrame({'PERIODO': '2026_08', 'CODIGO_ARTICULO': 'M00001', 'DESCRIPCION': 'X', 'PRESENTACION': 'TAB',
+                  'GRUPO': 'G', 'SIGLA_COMERCIAL_CLIENTE': 'NEPS', 'TIPO_SERVICIO': 'EVENTO',
+                  'DOCUMENTO': list(documentos), 'CANTIDAD_PRESCRITA': list(documentos.values())}
+                 ).to_sql('DISPENSACION_ACUM', motor, index=False)
+    monkeypatch.setattr(db, 'get_engine', lambda: motor)
+    tabla = db.consultar_dispensacion('2026_08', '2026_08')
+    assert tabla['CONSUMO_TOTAL'].tolist() == [111001], 'solo salen los que terminan en AA; sin documento sí cuenta'
 
 
 def test_desde_despues_de_hasta_da_error(base):

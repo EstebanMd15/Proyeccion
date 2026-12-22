@@ -18,6 +18,7 @@ SELECT PERIODO, CODIGO_ARTICULO AS CODIGO , MAX(DESCRIPCION) AS DESCRIPCION, MAX
     SUM(CANTIDAD_PRESCRITA) AS CONSUMO_TOTAL 
 FROM DISPENSACION_ACUM
     WHERE PERIODO BETWEEN :desde AND :hasta
+      AND (DOCUMENTO IS NULL OR TRIM(DOCUMENTO) NOT LIKE :sufijo)
 GROUP BY PERIODO, CODIGO_ARTICULO, SIGLA_COMERCIAL_CLIENTE, TIPO_SERVICIO
 ORDER BY PERIODO ASC, CONSUMO_TOTAL DESC
 """)
@@ -79,7 +80,9 @@ def consultar_abastecimiento(desde, hasta):
     return pd.read_sql(SQL_ABASTECIMIENTO,get_engine(), params={'desde': desde, 'hasta': hasta})
 
 def consultar_dispensacion(desde, hasta):
-    return pd.read_sql(SQL_DISPENSACION, get_engine(), params={'desde': desde, 'hasta': hasta})
+    """Consumo de Dispensacion sin los documentos AA. Una fila sin documento si cuenta."""
+    return pd.read_sql(SQL_DISPENSACION, get_engine(),
+                       params={'desde': desde, 'hasta': hasta, 'sufijo': f'%{config.SUFIJO_EXCLUIDO}'})
 
 def consultar_remisiones(desde, hasta):
     desde = desde.replace('_','-')

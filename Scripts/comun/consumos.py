@@ -11,6 +11,8 @@ from Scripts.comun import db
 CARPETA = Path('Datos/CACHE_CONSUMOS')   # Datos/ no se versiona
 CONSULTAS = {'dispensacion': db.consultar_dispensacion, 'remisiones': db.consultar_remisiones,
              'abastecimiento': db.consultar_abastecimiento}
+# Si cambia lo que cuenta una consulta, cambia su nombre aqui: los meses guardados con la regla anterior ya no se leen.
+GUARDADO = {'dispensacion': 'dispensacion_sin_AA'}
 
 
 def _mes(texto):
@@ -38,7 +40,7 @@ def consumo(fuente, desde, hasta, hoy=None):
     CARPETA.mkdir(parents=True, exist_ok=True)
     partes, sin_datos = [], []
     for mes in meses:
-        guardado = CARPETA / f'{fuente}_{mes}.pkl'
+        guardado = CARPETA / f'{GUARDADO.get(fuente, fuente)}_{mes}.pkl'
         if guardado.exists():
             df = pd.read_pickle(guardado)
         else:

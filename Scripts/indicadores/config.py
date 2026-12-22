@@ -1,8 +1,9 @@
 """Configuración del módulo Indicadores (efectividad de la Proyección)."""
+from Scripts.comun.config import SUFIJO_EXCLUIDO  # documentos AA: el mismo que excluye la Proyección
+
 META_DESEADO = 0.95 # Verde: nivel deseado
 META_REVISAR = 0.90 # Amarillo: revisar. por debajo: Rojo, alarma
 BODEGA_EXCLUIDA = 'BODEGA PENDIENTES NEPS' #bodega de pendientes
-SUFIJO_EXCLUIDO = 'AA'  # Dispensacion doble
 RESPONSABLE = 'Compras' # Responsable por defecto en las oportunidades de mejora
 
 # Fase 5: Top y oportunidades de mejora
