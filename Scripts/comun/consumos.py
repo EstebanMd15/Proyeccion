@@ -12,7 +12,7 @@ CARPETA = Path('Datos/CACHE_CONSUMOS')   # Datos/ no se versiona
 CONSULTAS = {'dispensacion': db.consultar_dispensacion, 'remisiones': db.consultar_remisiones,
              'abastecimiento': db.consultar_abastecimiento}
 # Si cambia lo que cuenta una consulta, cambia su nombre aqui: los meses guardados con la regla anterior ya no se leen.
-GUARDADO = {'dispensacion': 'dispensacion_sin_AA'}
+GUARDADO = {'dispensacion': 'dispensacion_sin_AA', 'abastecimiento': 'abastecimiento_sin_AA'}
 
 
 def _mes(texto):

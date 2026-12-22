@@ -48,6 +48,7 @@ SUM(CANTIDAD_PRESCRITA) AS 'CONSUMO TOTAL',
 SUM(SUM(CANTIDAD_PRESCRITA)) OVER(
 PARTITION BY PERIODO, CODIGO_AUTORIZADO) AS 'CONSUMO TOTAL PADRE'
 FROM DISPENSACION_ACUM WHERE PERIODO BETWEEN :desde AND :hasta
+    AND (DOCUMENTO IS NULL OR TRIM(DOCUMENTO) NOT LIKE :sufijo)
 GROUP BY PERIODO, CODIGO_AUTORIZADO, CODIGO_ARTICULO, CODIGO_BODEGA 
 ORDER BY PERIODO, `CONSUMO TOTAL` DESC;""")
 
@@ -77,7 +78,9 @@ GROUP BY codigo, Excluida
 """)
 
 def consultar_abastecimiento(desde, hasta):
-    return pd.read_sql(SQL_ABASTECIMIENTO,get_engine(), params={'desde': desde, 'hasta': hasta})
+    """Consumo por bodega sin los documentos AA, igual que la Proyeccion."""
+    return pd.read_sql(SQL_ABASTECIMIENTO, get_engine(),
+                       params={'desde': desde, 'hasta': hasta, 'sufijo': f'%{config.SUFIJO_EXCLUIDO}'})
 
 def consultar_dispensacion(desde, hasta):
     """Consumo de Dispensacion sin los documentos AA. Una fila sin documento si cuenta."""

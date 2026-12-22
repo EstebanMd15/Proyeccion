@@ -1,8 +1,10 @@
 """Pruebas de los consumos desde la base, sin conectarse a MySQL: la consulta se reemplaza por una falsa.
 Correr desde la raiz del proyecto:  python -m pytest Pruebas"""
+import re
+
 import pandas as pd
 import pytest
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, event
 
 from Pruebas.conftest import ARCHIVOS, CONTRATO, DATOS, REPARTO, _abrir, _faltan, subir
 from Scripts.proyeccion.carga import cargar_datos
@@ -47,24 +49,34 @@ def test_avisa_los_meses_sin_datos(base):
         'un mes vacio no se guarda'
 
 
-def test_no_lee_los_meses_guardados_con_los_documentos_AA(base):
+@pytest.mark.parametrize('fuente', ['dispensacion', 'abastecimiento'])
+def test_no_lee_los_meses_guardados_con_los_documentos_AA(base, fuente):
     viejo = pd.DataFrame({'PERIODO': ['2026_09'], 'CODIGO': ['M00001'], 'CONSUMO_TOTAL': [999]})
-    viejo.to_pickle(consumos.CARPETA / 'dispensacion_2026_09.pkl')
-    tabla, _ = consumos.consumo('dispensacion', '2026_09', '2026_09', hoy=HOY)
+    viejo.to_pickle(consumos.CARPETA / f'{fuente}_2026_09.pkl')
+    tabla, _ = consumos.consumo(fuente, '2026_09', '2026_09', hoy=HOY)
     assert base == ['2026_09'] and tabla['CONSUMO_TOTAL'].tolist() == [10]
 
 
-def test_la_dispensacion_excluye_los_documentos_AA(monkeypatch):
-    """Corre la consulta real en una base de prueba (SQLite), no en MySQL."""
+def test_la_proyeccion_y_el_reparto_excluyen_los_documentos_AA(monkeypatch):
+    """Corre las consultas reales en una base de prueba (SQLite), no en MySQL."""
     documentos = {'F-100': 1, 'F-100AA': 10, 'F-101AA ': 100, 'AA-102': 1000, None: 10000, '': 100000}
     motor = create_engine('sqlite://')
+
+    @event.listens_for(motor, 'connect')
+    def _regexp_replace(conexion, _):   # MySQL la trae; SQLite no
+        conexion.create_function('REGEXP_REPLACE', 3, lambda t, patron, por: re.sub(r'\s+', por, t))
+
     pd.DataFrame({'PERIODO': '2026_08', 'CODIGO_ARTICULO': 'M00001', 'DESCRIPCION': 'X', 'PRESENTACION': 'TAB',
                   'GRUPO': 'G', 'SIGLA_COMERCIAL_CLIENTE': 'NEPS', 'TIPO_SERVICIO': 'EVENTO',
+                  'CODIGO_AUTORIZADO': 'M00001', 'CODIGO_BODEGA': '01', 'BODEGA_ENCABEZADO': 'BODEGA  UNO',
                   'DOCUMENTO': list(documentos), 'CANTIDAD_PRESCRITA': list(documentos.values())}
                  ).to_sql('DISPENSACION_ACUM', motor, index=False)
     monkeypatch.setattr(db, 'get_engine', lambda: motor)
-    tabla = db.consultar_dispensacion('2026_08', '2026_08')
-    assert tabla['CONSUMO_TOTAL'].tolist() == [111001], 'solo salen los que terminan en AA; sin documento sí cuenta'
+    # Solo salen los que terminan en AA; sin documento sí cuenta
+    assert db.consultar_dispensacion('2026_08', '2026_08')['CONSUMO_TOTAL'].tolist() == [111001]
+    reparto = db.consultar_abastecimiento('2026_08', '2026_08')
+    assert reparto['CONSUMO TOTAL'].tolist() == [111001]
+    assert reparto['CONSUMO TOTAL PADRE'].tolist() == [111001]
 
 
 def test_desde_despues_de_hasta_da_error(base):
