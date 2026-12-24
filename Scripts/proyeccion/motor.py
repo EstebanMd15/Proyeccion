@@ -55,7 +55,9 @@ class ProyeccionProcessor:
         self.umbral_A = umbral_A if umbral_A is not None else getattr(config, 'UMBRAL_A', 80)
         self.umbral_M = umbral_M if umbral_M is not None else getattr(config, 'UMBRAL_M', 95)
 
-    def calcular_ponderados(self, consumo, col_periodo='PERIODO', col_codigo='Codigo', col_cantidad='Consumo_Dispensacion'):
+    def calcular_ponderados(self, consumo, pesos, col_periodo='PERIODO', col_codigo='Codigo', col_cantidad='Consumo_Dispensacion'):
+        """Demanda mensual por codigo: promedio ponderado de los 3 meses mas recientes.
+        pesos = (ultimo mes, anterior, antepenultimo), los de config.py."""
         df = consumo.copy()
 
         periodos = sorted(df[col_periodo].unique())
@@ -64,9 +66,9 @@ class ProyeccionProcessor:
         mes_intermedio = periodos[-2] #Mayo
         mes_antiguo = periodos[-3] #Abril
 
-        recent_group = df[df[col_periodo] == mes_reciente].groupby(col_codigo)[col_cantidad].sum() * 0.50
-        intermediate_group = df[df[col_periodo] == mes_intermedio].groupby(col_codigo)[col_cantidad].sum() * 0.30
-        old_group = df[df[col_periodo] == mes_antiguo].groupby(col_codigo)[col_cantidad].sum() * 0.20
+        recent_group = df[df[col_periodo] == mes_reciente].groupby(col_codigo)[col_cantidad].sum() * pesos[0]
+        intermediate_group = df[df[col_periodo] == mes_intermedio].groupby(col_codigo)[col_cantidad].sum() * pesos[1]
+        old_group = df[df[col_periodo] == mes_antiguo].groupby(col_codigo)[col_cantidad].sum() * pesos[2]
 
         prom_ult_3m = recent_group.add(intermediate_group, fill_value=0).add(old_group, fill_value=0)
 
@@ -330,7 +332,7 @@ class ProyeccionProcessor:
             ['AMBOS', 'DISPENSACION', 'COMERCIAL'], default='')
 
 
-        # Demanda mensual 50/30/20 por canal (se usa para calcular el pedido)
+        # Demanda mensual ponderada por canal (se usa para calcular el pedido)
         disp = self.demanda_disp_mensual.rename(columns={'Consumo_Dispensacion_ponderado': 'Demanda_Disp_Mensual'})
         rem = self.demanda_rem_mensual.rename(columns={'Consumo_Remisiones_ponderado': 'Demanda_Rem_Mensual'})
         self.maestro_consumo = pd.merge(self.maestro_consumo, disp, on='Codigo', how='left')
@@ -398,7 +400,7 @@ class ProyeccionProcessor:
         return cols
 
     def calcular_consumo_3m_contrato(self):
-        """Consumo de los 3 meses del calculo (los del 50/30/20) por contrato:
+        """Consumo de los 3 meses del calculo de la demanda por contrato:
                 NEPS (Capita + Evento), FOMAG y Remisiones. Solo informativo."""
         self.cols_consumo_3m = {'NEPS': [], 'FOMAG': [], 'REMISIONES': []}
         disp, rem = self.consumo_dispensacion, self.consumo_remisiones
@@ -478,7 +480,7 @@ class ProyeccionProcessor:
         if self.criterio_rotacion == 'formulas':
             df_formulas = self.consumo_dispensacion.copy()
             df_formulas['Formula_Count'] = 1
-            rot = self.calcular_ponderados(df_formulas, col_cantidad='Formula_Count')
+            rot = self.calcular_ponderados(df_formulas, config.PESOS_DEMANDA_REM, col_cantidad='Formula_Count')
             rot.rename(columns={'Formula_Count_ponderado': 'Formulas_Ponderadas'}, inplace=True)
 
             self.maestro_consumo = pd.merge(
@@ -698,6 +700,13 @@ class ProyeccionProcessor:
         pedir_disp_2 = np.ceil((objetivo_disp -(puntos + bodega_sobrante_2)).clip(lower=0))
         df['Cantidad_a_Pedir_RemPrimero'] = (pedir_disp_2 + pedir_remi).astype('int64')
         return df
+
+    def ajustar_demanda_dispensacion(self):
+        """Aumenta la demanda de Dispensacion segun su rotacion en el canal (AJUSTE_DEMANDA_DISP).
+        Va despues de la rotacion por canal y ANTES del pedido. La rotacion no cambia: sale del consumo."""
+        df = self.maestro_consumo
+        factor = df['Rotacion_Dispensacion'].map(config.AJUSTE_DEMANDA_DISP).fillna(1)
+        df['Demanda_Disp_Mensual'] = df['Demanda_Disp_Mensual'] * factor
 
     def calcular_pedido(self, umbral_A=None, umbral_M=None):
         # Los umbrales se diligencian en config.py. La cobertura, el lead time y
@@ -1048,11 +1057,12 @@ class ProyeccionProcessor:
         self._validar_datos()
         self.clasificar_segmentos()
         self.excluir_codigos_neps()
-        # Demanda mensual ponderada 50/30/20 (ultimos 3 meses),
-        # calculada por canal porque cada uno alimenta su propio pedido.
-        self.demanda_disp_mensual = self.calcular_ponderados(self.consumo_dispensacion)
+        # Demanda mensual ponderada de los ultimos 3 meses, calculada por canal
+        # porque cada uno alimenta su propio pedido y tiene sus pesos (config.py).
+        self.demanda_disp_mensual = self.calcular_ponderados(
+            self.consumo_dispensacion, config.PESOS_DEMANDA_DISP)
         self.demanda_rem_mensual = self.calcular_ponderados(
-            self.consumo_remisiones, col_cantidad='Consumo_Remisiones')
+            self.consumo_remisiones, config.PESOS_DEMANDA_REM, col_cantidad='Consumo_Remisiones')
         self.consolidar_consumos()
         self.construir_base()
         self.calcular_consumo_mensual()
@@ -1060,6 +1070,7 @@ class ProyeccionProcessor:
         self.calcular_consumo_molecula()
         self.calcular_rotacion()
         self.calcular_rotacion_por_canal()
+        self.ajustar_demanda_dispensacion()
         self.calcular_pedido()
         self.cubrir_con_molecula()
         self.aplicar_redondeo_empaque()

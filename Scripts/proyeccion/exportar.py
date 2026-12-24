@@ -46,8 +46,8 @@ DESCRIPCIONES_COLUMNAS = {
     'Stock_Total': 'Calculado - Stock_Bodega_Principal + Stock_Puntos_Dispensacion',
     'Bodega_Disponible_Comercial': 'Calculado - bodega (CEDI) que le queda a comercial tras dispensacion. El pedido comercial se resta contra esto: Necesidad_Rem - esto = Pedir_Remisiones',
     # --- motor de pedido ---
-    'Demanda_Mensual': 'Calculado - demanda mensual ponderada 50/30/20 (3 meses más recientes: 50% / 30% / 20%)',
-    'Demanda_Disp_Mensual': 'Calculado - demanda mensual ponderada 50/30/20 solo del canal de dispensación',
+    'Demanda_Mensual': 'Calculado - Demanda_Disp_Mensual + Demanda_Rem_Mensual',
+    'Demanda_Disp_Mensual': 'Calculado - demanda mensual ponderada 80/15/5 solo del canal de dispensación (último mes 80%), más 5% en rotación A y M',
     'Demanda_Rem_Mensual': 'Calculado - demanda mensual ponderada 50/30/20 solo del canal remisiones',
     'Demanda_Diaria': 'Calculado - Demanda_Mensual / 30 (consumo promedio por dia)',
     'Cobertura_Dias': 'Parametro (config.py) - dias de cobertura segun la rotacion',
@@ -106,7 +106,7 @@ def _descripcion_columna(col):
         return 'Dispensacion + Remisiones - consumo del mes'
     m = re.match(r'(NEPS|FOMAG|REMISIONES)_[A-Za-z]{3}_\d{4}$', col)
     if m:
-        return f"{m.group(1)} - Consumo del mes (uno de los 3 meses del cálculo 50/30/20)"
+        return f"{m.group(1)} - Consumo del mes (uno de los 3 meses del cálculo de la demanda)"
     return ''
 
 def _valorizar_estado(sub, col_cantidad):

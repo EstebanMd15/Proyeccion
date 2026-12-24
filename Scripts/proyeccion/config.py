@@ -22,6 +22,13 @@ UMBRAL_A = 80
 UMBRAL_M = 95
 PORCENTAJE_REDONDEO_EMPAQUE = 0.75
 
+# --- Demanda mensual: pesos (ultimo mes, anterior, antepenultimo) de cada canal.
+#         En Dispensacion el ultimo mes pesa 80 %: debe estar CERRADO. Con un mes a medias la demanda se hunde.
+PESOS_DEMANDA_DISP = (0.80, 0.15, 0.05)
+PESOS_DEMANDA_REM = (0.50, 0.30, 0.20)
+# --- Aumento de la demanda de Dispensacion segun su rotacion en el canal; la que no este aqui no cambia.
+AJUSTE_DEMANDA_DISP = {'A': 1.05, 'M': 1.05}
+
 # --- Criterio de rotacion:  'volumen' (recomendado)  o  'formulas' (obsoleto).
 CRITERIO_ROTACION = 'volumen'
 

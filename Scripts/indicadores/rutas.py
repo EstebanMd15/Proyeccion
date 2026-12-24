@@ -44,10 +44,12 @@ def _fila(f):
         'cobertura': _pct(f['Cobertura_Valor']), 'nivel_cobertura': f['Nivel_Cobertura_Valor'],
         'sesgo': _pct(f['Sesgo_Valor'], signo=True),
         'numerador': f"{f['Real_Valor'] - f['Error_Valor']:,.0f}", 'denominador': f"{f['Real_Valor']:,.0f}",
+        'cubierto': f"{f['Cubierto_Valor']:,.0f}",   # numerador de la cobertura; el denominador es el mismo Real
         'efectividad_und': _pct(f['Efectividad_Unidades']), 'nivel_efectividad_und': f['Nivel_Efectividad_Unidades'],
         'cobertura_und': _pct(f['Cobertura_Unidades']), 'nivel_cobertura_und': f['Nivel_Cobertura_Unidades'],
         'sesgo_und': _pct(f['Sesgo_Unidades'], signo=True),
         'numerador_und': f"{f['Real'] - f['Error_Unidades']:,.0f}", 'denominador_und': f"{f['Real']:,.0f}",
+        'cubierto_und': f"{f['Cubierto']:,.0f}",
     }
 
 def _orden_categoria(fila):

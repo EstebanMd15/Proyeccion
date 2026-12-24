@@ -242,6 +242,9 @@ def test_calcular_muestra_el_resumen_y_descarga(pantalla):
     assert '60.6%' in pagina.text and '800' in pagina.text and '1,320' in pagina.text   # efectividad $ disp.
     assert 'data-vista="unidades"' in pagina.text, 'abre en unidades'
     assert '35.0%' in pagina.text and '>200<' in pagina.text   # efectividad und disp.: 70 / 200
+    assert 'Num. Cobertura' in pagina.text and 'Den. Cobertura' in pagina.text
+    assert '70.0%' in pagina.text and '>140<' in pagina.text   # cobertura und disp.: 140 / 200
+    assert '>$1,100<' in pagina.text                           # cobertura $ disp.: 1,100 / 1,320
     assert config.BODEGA_EXCLUIDA in pagina.text
     assert 'Oportunidades de Mejora' in pagina.text and 'Top 20 · Dispensación · Por encima' in pagina.text
     assert config.ACCION_SIN_PROYECCION in pagina.text
