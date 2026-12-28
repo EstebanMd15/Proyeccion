@@ -704,12 +704,14 @@ class ProyeccionProcessor:
         df['Cantidad_a_Pedir_RemPrimero'] = (pedir_disp_2 + pedir_remi).astype('int64')
         return df
 
-    def ajustar_demanda_dispensacion(self):
-        """Aumenta la demanda de Dispensacion segun su rotacion en el canal (AJUSTE_DEMANDA_DISP).
+    def ajustar_demanda(self):
+        """Aumenta la demanda de cada canal segun su rotacion en ese canal (AJUSTE_DEMANDA_DISP / _REM).
         Va despues de la rotacion por canal y ANTES del pedido. La rotacion no cambia: sale del consumo."""
         df = self.maestro_consumo
-        factor = df['Rotacion_Dispensacion'].map(config.AJUSTE_DEMANDA_DISP).fillna(1)
-        df['Demanda_Disp_Mensual'] = df['Demanda_Disp_Mensual'] * factor
+        for demanda, rotacion, ajuste in (
+                ('Demanda_Disp_Mensual', 'Rotacion_Dispensacion', config.AJUSTE_DEMANDA_DISP),
+                ('Demanda_Rem_Mensual', 'Rotacion_Remisiones', config.AJUSTE_DEMANDA_REM)):
+            df[demanda] = df[demanda] * df[rotacion].map(ajuste).fillna(1)
 
     def calcular_pedido(self, umbral_A=None, umbral_M=None):
         # Los umbrales se diligencian en config.py. La cobertura, el lead time y
@@ -1073,7 +1075,7 @@ class ProyeccionProcessor:
         self.calcular_consumo_molecula()
         self.calcular_rotacion()
         self.calcular_rotacion_por_canal()
-        self.ajustar_demanda_dispensacion()
+        self.ajustar_demanda()
         self.calcular_pedido()
         self.cubrir_con_molecula()
         self.aplicar_redondeo_empaque()

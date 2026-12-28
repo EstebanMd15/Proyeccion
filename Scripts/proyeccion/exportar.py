@@ -48,7 +48,7 @@ DESCRIPCIONES_COLUMNAS = {
     # --- motor de pedido ---
     'Demanda_Mensual': 'Calculado - Demanda_Disp_Mensual + Demanda_Rem_Mensual',
     'Demanda_Disp_Mensual': 'Calculado - demanda mensual ponderada 80/15/5 solo del canal de dispensación (último mes 80%), más 5% en rotación A y M',
-    'Demanda_Rem_Mensual': 'Calculado - demanda mensual ponderada 50/30/20 solo del canal remisiones',
+    'Demanda_Rem_Mensual': 'Calculado - demanda mensual ponderada 80/15/5 solo del canal remisiones (último mes 80%), más 5% en rotación A y M',
     'Demanda_Diaria': 'Calculado - Demanda_Mensual / 30 (consumo promedio por dia)',
     'Cobertura_Dias': 'Parametro (config.py) - dias de cobertura segun la rotacion',
     'Stock_Seguridad': 'Calculado - demanda diaria x dias de seguridad',

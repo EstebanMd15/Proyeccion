@@ -5,6 +5,7 @@ import pytest
 
 from Pruebas.conftest import FOTOS, correr_proyeccion, hojas_proyeccion
 from Pruebas.foto import comparar_con_foto
+from Scripts.proyeccion import config
 
 SUFIJOS = ['', ' sin CEDI', ' sin PUNTOS']
 
@@ -61,6 +62,17 @@ def test_consumo_3_meses_cuadra_con_la_fuente(proyeccion, mc):
 
 
 # ----------------------------------------------------------- 2. comparacion con la foto
+
+@pytest.mark.parametrize('canal, rotacion, pesos, ajuste', [
+    ('Disp', 'Rotacion_Dispensacion', config.PESOS_DEMANDA_DISP, config.AJUSTE_DEMANDA_DISP),
+    ('Rem', 'Rotacion_Remisiones', config.PESOS_DEMANDA_REM, config.AJUSTE_DEMANDA_REM)])
+def test_demanda_igual_que_a_mano(mc, canal, rotacion, pesos, ajuste):
+    """Los 3 ultimos meses por sus pesos y, encima, el aumento segun la rotacion del canal."""
+    meses = [c for c in mc if c.startswith(f'Consumo_{canal}_')][-3:]
+    mano = sum(mc[mes] * peso for mes, peso in zip(reversed(meses), pesos)) * mc[rotacion].map(ajuste).fillna(1)
+    assert (mano - mc[f'Demanda_{canal}_Mensual']).abs().max() < 1e-6
+    assert mc[rotacion].isin(list(ajuste)).any()
+
 
 def test_igual_a_la_foto(proyeccion):
     # Pedido_Molecula: un mismo Codigo_Molecula puede venir con dos nombres

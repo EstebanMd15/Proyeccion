@@ -28,6 +28,8 @@ PESOS_DEMANDA_DISP = (0.80, 0.15, 0.05)
 PESOS_DEMANDA_REM = (0.80, 0.15, 0.05)
 # --- Aumento de la demanda de Dispensacion segun su rotacion en el canal; la que no este aqui no cambia.
 AJUSTE_DEMANDA_DISP = {'A': 1.05, 'M': 1.05}
+# --- Lo mismo para Remisiones, segun la rotacion de ese canal.
+AJUSTE_DEMANDA_REM = {'A': 1.05, 'M': 1.05}
 
 # --- Criterio de rotacion:  'volumen' (recomendado)  o  'formulas' (obsoleto).
 CRITERIO_ROTACION = 'volumen'
