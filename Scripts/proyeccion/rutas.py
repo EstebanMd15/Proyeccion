@@ -72,6 +72,7 @@ def generar(request: Request,
         accion: str = Form(...),
         desde: str | None = Form(None),
         hasta: str | None = Form(None),
+        mes_visual: bool = Form(False),
 
 ):
     archivos = {
@@ -108,6 +109,7 @@ def generar(request: Request,
             umbral_A=umbral_a,
             umbral_M=umbral_m,
             codigos_fomag=codigos_fomag,
+            mes_visual=mes_visual,
         )
         proc.procesar()
         buffer = io.BytesIO()

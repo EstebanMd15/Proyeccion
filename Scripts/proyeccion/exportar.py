@@ -253,6 +253,7 @@ def construir_hojas(processor):
         ('REMISIONES - Cobertura B (días)', p.cobertura_dias_REMI.get('B')),
         ('REMISIONES - Lead Time (días)', p.lead_time_dias_REMI),
         ('REMISIONES - Días de Seguridad', p.dias_seguridad_REMI),
+        ('Último mes solo visual', getattr(p, 'etiqueta_mes_visual', None) or 'No'),
     ]
     hojas['Parametros'] = pd.DataFrame(filas_param, columns=['Parámetro', 'Valor'])
 

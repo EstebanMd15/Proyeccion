@@ -2,7 +2,7 @@ import os
 
 DB_URL = os.environ.get("PROYECCION_DB_URL")
 
-APARTAR_ULTIMO_MES_VISUAL = False
+APARTAR_ULTIMO_MES_VISUAL = False   # solo para la consola; en la web lo decide la casilla de la pantalla
 SUFIJO_EXCLUIDO = 'AA'   # documentos que terminan en AA: dispensacion doble, no son consumo
 CONTRATO_FOMAG_VIGENTE = 'PROV_FOMAG_2026'
 TEXTO_MATRIZ = ('CODIGO MATRIZ DE RIESGO')

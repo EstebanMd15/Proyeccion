@@ -69,7 +69,8 @@ def hoja_pesos(pond, col_bodega='CODIGO BODEGA'):
     return tabla[[col_bodega, 'Sucursal', 'Ponderado', '% Global']]
 
 def hoja_consumos(df, codigos_fomag, info, col_periodo='PERIODO', col_codigo='CODIGO', col_bodega='CODIGO BODEGA',
-                  col_cantidad='CONSUMO TOTAL', col_cliente='SIGLA_COMERCIAL_CLIENTE', sigla_fomag='FIDEICOMISOS'):
+                  col_cantidad='CONSUMO TOTAL', col_cliente='SIGLA_COMERCIAL_CLIENTE', sigla_fomag='FIDEICOMISOS',
+                  mes_visual=False):
     df = filtrar_fomag_sin_contrato(df, codigos_fomag, col_codigo=col_codigo)
     df[col_bodega] = df[col_bodega].astype(str).str.strip().str.replace(r'\.0$', '', regex=True)
     df[col_codigo] = df[col_codigo].astype(str).str.strip().str.replace(r'\.0$', '', regex=True)
@@ -77,7 +78,7 @@ def hoja_consumos(df, codigos_fomag, info, col_periodo='PERIODO', col_codigo='CO
 
     periodos = sorted(df[col_periodo].unique())
     visual = []
-    if getattr(config_comun, 'APARTAR_ULTIMO_MES_VISUAL', True):
+    if mes_visual:
         visual, periodos = periodos[-1:], periodos[:-1]
     meses = periodos[-3:]
     pesos_mes = dict(zip(meses, [0.20, 0.30, 0.50]))

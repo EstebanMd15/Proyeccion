@@ -55,6 +55,7 @@
         <select name="desde" id="desde"></select>
         <label>Hasta</label>
         <select name="hasta" id="hasta"></select>
+        <label class="casilla"><input type="checkbox" name="mes_visual" id="mes_visual"> Último mes solo visual (se muestra, pero no entra al cálculo)</label>
         <p class="hint" id="hint-meses">Cargando los meses de la base...</p>
     </div>
         <div class="row">
@@ -128,6 +129,11 @@
         }
         document.getElementById("desde").value = cerrados[Math.max(cerrados.length - 3, 0)] || "";
         document.getElementById("hasta").value = cerrados[cerrados.length - 1] || "";
+        // Al marcarla, Hasta pasa al mes más reciente de la base; al quitarla, vuelve al último cerrado
+        document.getElementById("mes_visual").addEventListener("change", (e) => {
+            const lista = e.target.checked ? meses : cerrados;
+            document.getElementById("hasta").value = lista[lista.length - 1] || "";
+        });
         document.getElementById("hint-meses").textContent = meses.length
             ? `En la base: ${meses[0]} a ${meses[meses.length - 1]}. Si subes un archivo de consumo, se usa el archivo.`
             : "La base no tiene meses de consumo: sube los archivos.";

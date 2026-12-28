@@ -15,7 +15,7 @@ from Scripts.abastecimiento.exportar import construir_matriz, construir_matriz_t
 def ponderar_prescrita(df, col_periodo='PERIODO', col_codigo='CODIGO',
                        col_bodega='CODIGO BODEGA', col_cantidad='CONSUMO TOTAL',
                        codigos_fomag=None, col_cliente='SIGLA_COMERCIAL_CLIENTE',
-                       sigla_fomag='FIDEICOMISOS'):
+                       sigla_fomag='FIDEICOMISOS', mes_visual=False):
     df= df.copy()
 
     if codigos_fomag is not None:
@@ -29,7 +29,7 @@ def ponderar_prescrita(df, col_periodo='PERIODO', col_codigo='CODIGO',
 
     #2. Los 3 meses (mismos que la proyeccion, si el df viene filtrado al rango)
     periodos = sorted(df[col_periodo].unique())
-    if getattr(config_comun, 'APARTAR_ULTIMO_MES_VISUAL', True):
+    if mes_visual:
         periodos = periodos[:-1]
 
     if len(periodos) < 3:
@@ -331,10 +331,13 @@ def asignar_lotes(rep, lotes, grupos_distancia, col_codigo='CODIGO', col_bodega=
 def generar_abastecimiento(df_prescrita,stock_cedi, pedidos,
                            codigos_fomag, transito, info,
                            ruta, mol_map, df_lotes, comerciales, recibidos=None, unidades=None,
-                           pendientes=None, stock_puntos=None, dias_guarda=0, dias_rotacion=None):
+                           pendientes=None, stock_puntos=None, dias_guarda=0, dias_rotacion=None,
+                           mes_visual=None):
+    if mes_visual is None:   # sin pantalla: lo de config
+        mes_visual = config_comun.APARTAR_ULTIMO_MES_VISUAL
 
     pond = ponderar_prescrita(df_prescrita,
-                              codigos_fomag=codigos_fomag)  # pesos 50/30/20 con filtro de códigos de FOMAG
+                              codigos_fomag=codigos_fomag, mes_visual=mes_visual)  # pesos 50/30/20 con filtro de códigos de FOMAG
     pond_consumo = pond.copy()
 
     dias_rotacion = dias_rotacion or {'A': 30, 'M': 30, 'B': 30}
@@ -398,7 +401,7 @@ def generar_abastecimiento(df_prescrita,stock_cedi, pedidos,
     matriz = enriquecer_matriz(matriz, info, transito_total)  # + info + comentario + Total Tránsito
     tabla = hoja_pesos(pond_consumo)
     reservas = construir_reservas(disp, rep, info)
-    consumos = hoja_consumos(df_prescrita, codigos_fomag, info)
+    consumos = hoja_consumos(df_prescrita, codigos_fomag, info, mes_visual=mes_visual)
     return exportar(matriz, matriz_transito, rep, enviado, pesos, disp, info, tabla, reservas, asignacion,
                     consumos, ruta, pendientes=pendientes, stock_puntos=stock_puntos, rotacion=rot_tabla)
 

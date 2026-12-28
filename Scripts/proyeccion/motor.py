@@ -30,7 +30,8 @@ class ProyeccionProcessor:
 
     def __init__(self, maestro, consumo_dispensacion, consumo_remisiones, stock_bodega, stock_puntos, molecula_compra, pendientes_disp=None, pendientes_rem=None,
                  criterio_rotacion=None, cobertura_dias_DISP = None, lead_time_dias_DISP = None, dias_seguridad_DISP = None,
-                 cobertura_dias_REMI = None, lead_time_dias_REMI = None, dias_seguridad_REMI = None, umbral_A=None, umbral_M=None, codigos_fomag=None):
+                 cobertura_dias_REMI = None, lead_time_dias_REMI = None, dias_seguridad_REMI = None, umbral_A=None, umbral_M=None, codigos_fomag=None,
+                 mes_visual=None):
         self.maestro = maestro
         self.consumo_dispensacion = consumo_dispensacion
         self.consumo_remisiones = consumo_remisiones
@@ -44,6 +45,8 @@ class ProyeccionProcessor:
         self.consumo_consolidado = None
         self.maestro_consumo = None
         self.codigos_fomag = codigos_fomag
+        # Último mes solo visual: lo que diga la pantalla; en consola, lo de config
+        self.mes_visual = config_comun.APARTAR_ULTIMO_MES_VISUAL if mes_visual is None else mes_visual
 
         self.criterio_rotacion = criterio_rotacion or getattr(config, 'CRITERIO_ROTACION', 'volumen')
         self.cobertura_dias_DISP = cobertura_dias_DISP if cobertura_dias_DISP is not None else getattr(config, 'COBERTURA_DIAS_DISP', {'A': 30, 'M': 30, 'B': 30})
@@ -1051,7 +1054,7 @@ class ProyeccionProcessor:
                              "dentro de 2026 (Remisiones en la base arranca en enero 2026).")
 
     def procesar(self):
-        if getattr(config_comun, 'APARTAR_ULTIMO_MES_VISUAL', True):
+        if self.mes_visual:
             self.apartar_consumo_mes_visual()
         self.limpiar_datos()
         self._validar_datos()

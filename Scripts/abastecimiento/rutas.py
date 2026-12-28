@@ -43,7 +43,8 @@ def abastecimiento_reparto(
         dias_m: int = Form(30),
         dias_b: int = Form(30),
         desde: str | None = Form(None),
-        hasta: str | None = Form(None),):
+        hasta: str | None = Form(None),
+        mes_visual: bool = Form(False),):
 
     casillas = {'Archivo Maestro': maestro, 'Traslados en Transito': transito,
                 'Valorizado CEDI con Lotes': cedi, 'Excel Proyección': proyeccion, 'Contrato FOMAG': cto_fomag}
@@ -58,8 +59,9 @@ def abastecimiento_reparto(
         if not desde or not hasta:
             return JSONResponse({"error": "Elige los meses de consumo (Desde y Hasta) o sube el Consumo Abastecimiento."},
                                 status_code=400)
-        if len(consumos_bd.meses_entre(desde, hasta)) < 3:
-            return JSONResponse({"error": "El Reparto necesita al menos 3 meses de consumo: revisa Desde y Hasta."},
+        minimo = 4 if mes_visual else 3   # el mes visual no entra al cálculo
+        if len(consumos_bd.meses_entre(desde, hasta)) < minimo:
+            return JSONResponse({"error": f"El Reparto necesita al menos {minimo} meses de consumo: revisa Desde y Hasta."},
                                 status_code=400)
     try:
         r = Revision()
@@ -129,7 +131,8 @@ def abastecimiento_reparto(
         motor.generar_abastecimiento(df_consumo, stock_cedi, pedidos,
                                               codigos_fomag, trans, info, buffer, mol_map, df_cedi, comerciales,
                                               rec, unidades=unidades, pendientes=pend, stock_puntos=stk,
-                                              dias_guarda=dias_guarda, dias_rotacion={'A': dias_a, 'M': dias_m, 'B': dias_b})
+                                              dias_guarda=dias_guarda, dias_rotacion={'A': dias_a, 'M': dias_m, 'B': dias_b},
+                                              mes_visual=mes_visual)
         buffer.seek(0)
 
     except ValueError as e:
