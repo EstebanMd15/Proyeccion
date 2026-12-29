@@ -346,7 +346,7 @@ def generar_abastecimiento(df_prescrita,stock_cedi, pedidos,
     pond[['Ponderado', 'Ponderado_Fomag']] = pond[['Ponderado', 'Ponderado_Fomag']].mul(factor, axis=0)
     rot_punto = dict(zip(zip(pond['CODIGO'],
                              pond['CODIGO BODEGA']), rotacion))
-    rot_tabla = pond[['CODIGO', 'CODIGO BODEGA']].assign(Rotacion=rotacion)
+    rot_tabla = pond[['CODIGO', 'CODIGO BODEGA']].assign(Rotacion=rotacion, Consumo_Dias=pond['Ponderado'].round(1))
 
     if pendientes is not None:
         llaves = ['CODIGO', 'CODIGO BODEGA']
@@ -402,8 +402,15 @@ def generar_abastecimiento(df_prescrita,stock_cedi, pedidos,
     tabla = hoja_pesos(pond_consumo)
     reservas = construir_reservas(disp, rep, info)
     consumos = hoja_consumos(df_prescrita, codigos_fomag, info, mes_visual=mes_visual)
+    parametros = pd.DataFrame([('Fecha de generación', pd.Timestamp.now().strftime('%Y-%m-%d %H:%M')),
+                               ('Días de abastecimiento A', dias_rotacion['A']),
+                               ('Días de abastecimiento M', dias_rotacion['M']),
+                               ('Días de abastecimiento B', dias_rotacion['B']),
+                               ('Días que guarda el CEDI (lead time + seguridad)', dias_guarda)],
+                              columns=['Parámetro', 'Valor'])
     return exportar(matriz, matriz_transito, rep, enviado, pesos, disp, info, tabla, reservas, asignacion,
-                    consumos, ruta, pendientes=pendientes, stock_puntos=stock_puntos, rotacion=rot_tabla)
+                    consumos, ruta, pendientes=pendientes, stock_puntos=stock_puntos, rotacion=rot_tabla,
+                    parametros=parametros)
 
 def rotacion_por_punto(pond, col_bodega='CODIGO BODEGA'):
     """Rotación A/M/B de cada código dentro de su punto: Pareto 80/95 sobre el consumo ponderado.

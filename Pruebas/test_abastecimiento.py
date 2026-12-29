@@ -2,7 +2,7 @@
 import numpy as np
 import pandas as pd
 
-from Pruebas.conftest import FOTOS, REPARTO, subir
+from Pruebas.conftest import FOTOS, REPARTO, hojas_del_excel, subir
 from Pruebas.foto import comparar_con_foto
 from Scripts.abastecimiento import config
 
@@ -78,6 +78,20 @@ def test_sugerido_es_solo_sugerido_mas_solo_pendiente(abastecimiento):
 def test_pesos_suman_100(abastecimiento):
     total = abastecimiento['Pesos']['% Global'].sum()
     assert np.isclose(total, 100, atol=0.5), f'Los pesos suman {total}'
+
+
+def test_solo_pendiente_con_dias_distintos_de_30():
+    """Donde no hay stock ni envios y se manda todo lo necesario, los pendientes salen completos en Solo Pendiente."""
+    dias = {'A': 15, 'M': 20, 'B': 45}
+    hojas = hojas_del_excel(subir('/abastecimiento/reparto', REPARTO,
+                                  datos={'dias_a': dias['A'], 'dias_m': dias['M'], 'dias_b': dias['B']}))
+    z = _zonas(hojas)
+    consumo = z['Demanda Mensual'] * z['Rotacion'].map(dias) / 30
+    completas = z[(z['Pendientes'] > 0) & (z['Stock Punto'] == 0) & (z['Enviado'] == 0)
+                  & (z['Sugerido + Pendiente'] >= consumo + z['Pendientes'] - 1)]
+    assert len(completas) > 0
+    malos = completas.loc[completas['Solo Pendiente'] < completas['Pendientes'] - 1, 'CODIGO']
+    assert malos.empty, f'{len(malos)} filas con pendientes incompletos, ej: {list(malos[:5])}'
 
 
 # ----------------------------------------------------------- 2. comparacion con la foto

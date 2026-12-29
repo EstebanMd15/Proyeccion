@@ -87,7 +87,9 @@ def correr_abastecimiento():
     lotes_a_la_fecha = partial(entradas.lotes_repartibles_desde_archivo, hoy=HOY_ABASTECIMIENTO)
     with pytest.MonkeyPatch.context() as mp:
         mp.setattr(motor_abastecimiento, 'lotes_repartibles_desde_archivo', lotes_a_la_fecha)
-        return hojas_del_excel(subir('/abastecimiento/reparto', REPARTO))
+        hojas = hojas_del_excel(subir('/abastecimiento/reparto', REPARTO))
+    hojas.pop('Parametros', None)   # trae la fecha de generacion: cambia en cada corrida
+    return hojas
 
 
 def correr_mejor_opcion():

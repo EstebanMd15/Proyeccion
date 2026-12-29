@@ -141,9 +141,11 @@ def hoja_zona(consumos, rep, enviado, pesos, disp, info, bodegas_zona, col_codig
     h['Necesidad'] = np.rint(h['Necesidad'].fillna(0)).astype('int64')
 
     if rotacion is None:
-        rotacion = pd.DataFrame(columns=llaves + ['Rotacion'])
+        rotacion = pd.DataFrame(columns=llaves + ['Rotacion', 'Consumo_Dias'])
     h = h.merge(rotacion, on=llaves, how='left')
     h['Rotacion'] = h['Rotacion'].fillna('B')
+    # Consumo de los días de su rotación (el de un mes si son 30): con ese se separa lo sugerido de lo pendiente
+    h['Consumo_Dias'] = pd.to_numeric(h['Consumo_Dias']).fillna(h['Demanda Mensual'])
 
     zona = {b: z for z, bodegas in config.ZONAS_ABASTECIMIENTO.items() for b in bodegas}
     h['Sucursal'] = h[col_bodega].map(config.BODEGAS_ABASTECIMIENTO)
@@ -161,7 +163,7 @@ def hoja_zona(consumos, rep, enviado, pesos, disp, info, bodegas_zona, col_codig
                                     np.where(cubierto, 'NO SE ENVIA', 'SIN ROTACIÓN')))
 
     # Lo que le falta de consumo: lo enviado y el stock del punto cubren primero el consumo
-    nec_consumo = np.minimum(np.rint((h['Demanda Mensual'] - h['Enviado'] - h['Stock Punto']).clip(lower=0)),
+    nec_consumo = np.minimum(np.rint((h['Consumo_Dias'] - h['Enviado'] - h['Stock Punto']).clip(lower=0)),
                              h['Necesidad'])
     h['Solo Pendiente'] = np.minimum(h['Pendientes'], (h['Sugerido'] - nec_consumo).clip(lower=0)).astype('int64')
     h['Solo Sugerido'] = h['Sugerido'] - h['Solo Pendiente']
@@ -218,7 +220,8 @@ def poner_filtro(ws):
     ws.freeze_panes = 'A2'
 
 def exportar(matriz, matriz_transito, rep, enviado, pesos, disp, info, tabla_pesos,
-             reservas, asignacion, consumos, ruta, pendientes=None, stock_puntos=None, rotacion=None):
+             reservas, asignacion, consumos, ruta, pendientes=None, stock_puntos=None, rotacion=None,
+             parametros=None):
 
     renombres = {cod: f'{cod} - {suc}' for cod, suc in config.BODEGAS_ABASTECIMIENTO.items()}
     with pd.ExcelWriter(ruta, engine='openpyxl') as writer:
@@ -235,6 +238,8 @@ def exportar(matriz, matriz_transito, rep, enviado, pesos, disp, info, tabla_pes
         limpiar_df(consumos).to_excel(writer, sheet_name='Consumos', index=False)
         poner_filtro(writer.sheets['Consumos'])
         tabla_pesos.to_excel(writer, sheet_name='Pesos', index=False)
+        if parametros is not None:
+            parametros.to_excel(writer, sheet_name='Parametros', index=False)
     return ruta
 
 # def matriz_lotes_por_zona(matriz, asignacion, bodegas_zona, col_codigo='CODIGO', col_bodega='CODIGO BODEGA'):
